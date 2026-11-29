@@ -24,7 +24,7 @@ export function QuestionView({
   exam?: boolean;
 }) {
   const c = useTheme();
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const q = useMemo(() => localizeQ(q0, lang), [q0, lang]);
   const parts = q.k === 'multi' ? q.parts! : [q];
   const [resp, setResp] = useState<PartResp[]>(() => parts.map(() => undefined));
@@ -53,7 +53,7 @@ export function QuestionView({
         <Label>
           {topic?.icon} {topic?.name}
         </Label>
-        <Label>{q.k === 'multi' ? `${q.marks} баллов` : q.L >= 3 ? 'сложный' : q.L === 2 ? 'средний' : 'лёгкий'}</Label>
+        <Label>{q.k === 'multi' ? t('q.marks', { n: q.marks ?? 0 }) : q.L >= 3 ? t('q.hard') : q.L === 2 ? t('q.mid') : t('q.easy')}</Label>
       </View>
 
       <Card>
@@ -113,16 +113,16 @@ export function QuestionView({
       {!checked && (
         <>
           <View style={styles.row}>
-            {!exam && <Chip label="Уверен" on={sure === true} onPress={() => setSure(sure === true ? undefined : true)} />}
-            {!exam && <Chip label="Не уверен" on={sure === false} onPress={() => setSure(sure === false ? undefined : false)} />}
-            {!exam && !!q.h && <Chip label={showHint ? 'Скрыть подсказку' : 'Подсказка'} on={showHint} onPress={() => setShowHint(!showHint)} />}
+            {!exam && <Chip label={t('q.sure')} on={sure === true} onPress={() => setSure(sure === true ? undefined : true)} />}
+            {!exam && <Chip label={t('q.unsure')} on={sure === false} onPress={() => setSure(sure === false ? undefined : false)} />}
+            {!exam && !!q.h && <Chip label={showHint ? t('q.hideHint') : t('q.hint')} on={showHint} onPress={() => setShowHint(!showHint)} />}
           </View>
           {showHint && !!q.h && (
             <Card>
               <RichText html={q.h} size={15} />
             </Card>
           )}
-          <Button title={exam ? 'Ответить' : 'Проверить'} onPress={check} disabled={!complete} />
+          <Button title={exam ? t('q.answer') : t('q.check')} onPress={check} disabled={!complete} />
         </>
       )}
 
@@ -130,17 +130,17 @@ export function QuestionView({
         <>
           <Card style={{ borderColor: result.ok ? c.good : c.bad, borderWidth: 1.5 }}>
             <Text style={[styles.verdict, { color: result.ok ? c.good : c.bad }]}>
-              {result.ok ? 'Верно' : q.k === 'multi' ? `${result.got} из ${result.max} баллов` : 'Неверно'}
+              {result.ok ? t('q.right') : q.k === 'multi' ? t('q.got', { a: result.got, b: result.max }) : t('q.wrong')}
               {result.ok && sure === false ? ' (но вы не были уверены, вопрос вернётся на повтор)' : ''}
             </Text>
             {!result.ok && q.k !== 'multi' && (
               <Body>
-                Правильный ответ: <Text style={{ fontWeight: '700' }}>{stripTags(ansText(q))}</Text>
+                {t('q.correct')} <Text style={{ fontWeight: '700' }}>{stripTags(ansText(q))}</Text>
               </Body>
             )}
             {!!q.ex && <RichText html={q.ex} size={15} />}
           </Card>
-          <Button title="Дальше" onPress={onNext} />
+          <Button title={t('q.next')} onPress={onNext} />
         </>
       )}
     </View>

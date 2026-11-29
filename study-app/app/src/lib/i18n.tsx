@@ -59,6 +59,10 @@ const ru = {
   'result.ready': 'Готовность по теме: {a}% → {b}%',
   'lang.title': 'Язык',
   'lang.note': 'Перевод вопросов и уроков на узбекский и английский добавляется постепенно.',
+  'q.easy': 'лёгкий', 'q.mid': 'средний', 'q.hard': 'сложный', 'q.marks': '{n} баллов',
+  'q.hint': 'Подсказка', 'q.hideHint': 'Скрыть подсказку', 'q.sure': 'Уверен', 'q.unsure': 'Не уверен',
+  'q.check': 'Проверить', 'q.answer': 'Ответить', 'q.right': 'Верно', 'q.wrong': 'Неверно',
+  'q.got': '{a} из {b} баллов', 'q.correct': 'Правильный ответ:', 'q.next': 'Дальше',
   back: '← Выйти',
 };
 type Key = keyof typeof ru;
@@ -109,6 +113,10 @@ const uz: Partial<Record<Key, string>> = {
   'result.ready': 'Mavzu bo‘yicha tayyorgarlik: {a}% → {b}%',
   'lang.title': 'Til',
   'lang.note': 'Savol va darslarning o‘zbekcha va inglizcha tarjimasi asta-sekin qo‘shiladi.',
+  'q.easy': 'oson', 'q.mid': 'o‘rta', 'q.hard': 'qiyin', 'q.marks': '{n} ball',
+  'q.hint': 'Maslahat', 'q.hideHint': 'Maslahatni yashirish', 'q.sure': 'Ishonchim komil', 'q.unsure': 'Ishonchim yo‘q',
+  'q.check': 'Tekshirish', 'q.answer': 'Javob berish', 'q.right': 'To‘g‘ri', 'q.wrong': 'Noto‘g‘ri',
+  'q.got': '{b} balldan {a}', 'q.correct': 'To‘g‘ri javob:', 'q.next': 'Keyingisi',
   back: '← Chiqish',
 };
 
@@ -158,6 +166,10 @@ const en: Partial<Record<Key, string>> = {
   'result.ready': 'Topic readiness: {a}% → {b}%',
   'lang.title': 'Language',
   'lang.note': 'Uzbek and English translations of questions and lessons are added gradually.',
+  'q.easy': 'easy', 'q.mid': 'medium', 'q.hard': 'hard', 'q.marks': '{n} marks',
+  'q.hint': 'Hint', 'q.hideHint': 'Hide hint', 'q.sure': 'Sure', 'q.unsure': 'Not sure',
+  'q.check': 'Check', 'q.answer': 'Answer', 'q.right': 'Correct', 'q.wrong': 'Wrong',
+  'q.got': '{a} of {b} marks', 'q.correct': 'Correct answer:', 'q.next': 'Next',
   back: '← Exit',
 };
 
