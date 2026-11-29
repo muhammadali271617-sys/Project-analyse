@@ -17,6 +17,8 @@ import UZ_T4 from './content/i18n/uz/theory_4.js';
 import EN_T4 from './content/i18n/en/theory_4.js';
 import UZ_T5 from './content/i18n/uz/theory_5.js';
 import EN_T5 from './content/i18n/en/theory_5.js';
+import UZ_T6 from './content/i18n/uz/theory_6.js';
+import EN_T6 from './content/i18n/en/theory_6.js';
 
 const LANGS = ['ru', 'uz', 'en'];
 const TR = { uz: UZ, en: EN };
@@ -41,7 +43,7 @@ const CARD_UI = { uz: { term: 'Inglizcha qanday: ', formula: 'Formula: ' }, en: 
 // English topic names already live in the engine.
 for (const t of TOPICS) EN.topics[t.id] = Object.assign({ name: t.en }, EN.topics[t.id]);
 // theory and hints, merged per topic
-for (const [lang, packs] of [['uz', [UZ_T1, UZ_T2, UZ_T3, UZ_T4, UZ_T5]], ['en', [EN_T1, EN_T2, EN_T3, EN_T4, EN_T5]]]) for (const pack of packs) for (const [tid, v] of Object.entries(pack)) TR[lang].topics[tid] = Object.assign({}, TR[lang].topics[tid], v);
+for (const [lang, packs] of [['uz', [UZ_T1, UZ_T2, UZ_T3, UZ_T4, UZ_T5, UZ_T6]], ['en', [EN_T1, EN_T2, EN_T3, EN_T4, EN_T5, EN_T6]]]) for (const pack of packs) for (const [tid, v] of Object.entries(pack)) TR[lang].topics[tid] = Object.assign({}, TR[lang].topics[tid], v);
 
 function localize(kind, id, lang, fallback) {
   if (lang === 'ru' || !TR[lang]) return fallback;
