@@ -50,7 +50,7 @@ test('question translations: keys exist, option counts match, localizeQ keeps th
     if (lq.lang !== lang) continue;
     checked++;
     assert.ok(scoreQ(lq, lq.a).ok);
-    assert.equal(new Set(lq.o).size, lq.o.length, lq.id + ' duplicate options');
+    if (lq.o) assert.equal(new Set(lq.o).size, lq.o.length, lq.id + ' duplicate options');
   }
   assert.ok(checked > 0);
   for (const lang of ['uz', 'en']) {

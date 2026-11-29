@@ -4,7 +4,7 @@
 import fs from 'fs';
 import { TMAP, RNG } from '../src/core.js';
 import '../src/index.js';
-import { textNodes, skeleton } from '../src/genfrag.js';
+import { textNodes, units, skeleton } from '../src/genfrag.js';
 
 const FILE = new URL('../src/content/i18n/gen_keys.js', import.meta.url);
 const V = Number(process.argv[2]) || 200;
@@ -21,8 +21,8 @@ for (const [tid, T] of Object.entries(TMAP)) {
       const parts = q.k === 'multi' ? [q, ...q.parts] : [q];
       for (const p of parts) for (const s of [p.q, p.ex, p.h, p.unit, ...(p.o || [])]) {
         if (typeof s !== 'string') continue;
-        for (const node of textNodes(s)) {
-          const k = skeleton(node).key;
+        for (const node of textNodes(s)) for (const u of units(node)) {
+          const k = skeleton(u).key;
           if (!seen.has(k)) { seen.add(k); out[tid].push(k); added++; }
         }
       }

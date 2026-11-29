@@ -31,6 +31,25 @@ const fill = (tr, vals, lang) => {
   });
 };
 
+// "• item — label" lines (bank explanations) are split, so each item is translated once.
+const BULLET = /^•\s+(.+?)\s+—(?:\s+(.*))?$/;
+/** Units to translate for one text node: either the node itself or the bullet parts. */
+function units(node) {
+  const m = node.match(BULLET);
+  if (!m) return [node];
+  return [m[1], m[2]].filter((x) => x && CYR.test(x)).flatMap(units);
+}
+function trNode(core, dict, lang) {
+  const { key, vals } = skeleton(core);
+  const tr = dict[key];
+  if (tr) return fill(tr, vals, lang);
+  const m = core.match(BULLET);
+  if (!m) return null;
+  const head = CYR.test(m[1]) ? trNode(m[1], dict, lang) : m[1];
+  const tail = m[2] === undefined ? '' : (CYR.test(m[2]) ? trNode(m[2], dict, lang) : m[2]);
+  return head === null || tail === null ? null : '• ' + head + ' —' + (m[2] === undefined ? '' : ' ' + tail);
+}
+
 /** Splits HTML into text nodes and lists the Cyrillic skeletons (used by tools and tests). */
 function textNodes(html) {
   return String(html).split(/<[^>]+>/).map((x) => x.trim()).filter((x) => x && CYR.test(x));
@@ -43,10 +62,9 @@ function trText(html, dict, lang) {
   const out = html.split(/(<[^>]+>)/).map((seg) => {
     if (seg.startsWith('<') || !CYR.test(seg)) return seg;
     const lead = seg.match(/^\s*/)[0], trail = seg.match(/\s*$/)[0], core = seg.trim();
-    const { key, vals } = skeleton(core);
-    const tr = dict[key];
-    if (!tr) { miss++; return seg; }
-    return lead + fill(tr, vals, lang) + trail;
+    const tr = trNode(core, dict, lang);
+    if (tr === null) { miss++; return seg; }
+    return lead + tr + trail;
   }).join('');
   return [out, miss];
 }
@@ -66,4 +84,4 @@ function trGenerated(q, dict, lang) {
   return { q: r, miss };
 }
 
-export { skeleton, textNodes, trText, trGenerated, CYR, MONTH_TR };
+export { skeleton, units, textNodes, trText, trGenerated, CYR, MONTH_TR };
