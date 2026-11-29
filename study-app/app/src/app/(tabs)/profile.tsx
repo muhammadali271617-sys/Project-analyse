@@ -6,8 +6,8 @@ import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui'
 import { useTheme } from '@/hooks/use-theme';
 import { TOPICS } from '@/lib/engine';
 import { useTopics } from '@/lib/use-topics';
-import { plural } from '@/lib/format';
-import { dayStreak, predictedScore, stats, topicStats, unseenCount } from '@/lib/progress';
+import { REASONS, dayStreak, mistakeDna, predictedScore, stats, topicStats, unseenCount } from '@/lib/progress';
+import { reasonLabel } from '@/lib/reason-names';
 import { LANGS, useI18n } from '@/lib/i18n';
 import { useProgress } from '@/lib/progress-store';
 import { useSync } from '@/lib/sync';
@@ -82,6 +82,35 @@ export default function ProfileScreen() {
           </Body>
         )}
       </Card>
+
+      {(() => {
+        const dna = mistakeDna(progress);
+        if (!dna.open) return null;
+        const tagged = REASONS.filter((r) => dna.reasons[r] > 0).sort((a, b) => dna.reasons[b] - dna.reasons[a]);
+        return (
+          <Card>
+            <H2>Mistake DNA</H2>
+            <Body muted>
+              {tx(`Открытых ошибок: ${dna.open}. Из них уверенно, но неверно: ${dna.sureWrong}.`, `Ochiq xatolar: ${dna.open}. Ulardan ishonch bilan, lekin noto‘g‘ri: ${dna.sureWrong}.`, `Open mistakes: ${dna.open}. Confident but wrong: ${dna.sureWrong}.`)}
+            </Body>
+            {tagged.map((r) => (
+              <View key={r} style={{ gap: 4 }}>
+                <Text style={{ color: c.text }}>
+                  {reasonLabel(r, tx)} · {dna.reasons[r]}
+                </Text>
+                <Bar value={(dna.reasons[r] / dna.open) * 100} />
+              </View>
+            ))}
+            {!tagged.length && (
+              <Body muted>{tx('Отмечайте причину после ошибки, и здесь появится ваш профиль ошибок.', 'Xatodan keyin sababini belgilang, shunda bu yerda xatolar profilingiz paydo bo‘ladi.', 'Tag the reason after a mistake and your mistake profile appears here.')}</Body>
+            )}
+            <Body muted>
+              {tx('Больше всего ошибок', 'Eng ko‘p xatolar', 'Most mistakes')}: {dna.topics.map(([tid, n]) => `${L10.topic(tid)?.icon ?? ''} ${L10.topic(tid)?.name ?? tid} (${n})`).join(', ')}
+            </Body>
+            <Button kind="secondary" title={tx('Разобрать ошибки', 'Xatolarni tahlil qilish', 'Review mistakes')} onPress={() => router.push('/practice?mode=replay')} />
+          </Card>
+        );
+      })()}
 
       <Card>
         <H2>{tx('Готовность по темам', 'Mavzular bo‘yicha tayyorlik', 'Readiness by topic')}</H2>

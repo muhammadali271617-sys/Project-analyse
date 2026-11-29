@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Question } from './engine';
-import { dayKey, emptyProgress, mergeProgress, pickMission, recordAnswer, type ExamResult, type Progress } from './progress';
+import { dayKey, emptyProgress, fromLegacy, mergeProgress, pickMission, recordAnswer, tagMistake, type ExamResult, type Progress, type Reason } from './progress';
 import { useI18n } from './i18n';
 import { scheduleReminders, type Routine } from './routine';
 import { listBackups, loadProgress, logAttempt, makeBackup, readBackup, saveProgress, type Backup } from './storage';
@@ -15,6 +15,7 @@ type Store = {
   loaded: boolean;
   saveState: 'saved' | 'saving' | 'error';
   answer: (q: Question, ok: boolean, sure?: boolean) => void;
+  tag: (id: string, why: Reason) => void;
   importJson: (text: string) => string | null; // merges, never replaces; returns an error message or null
   exportJson: () => string;
   reset: () => void; // takes a backup first
@@ -79,6 +80,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     logAttempt(q.id, ok, sure, now).catch(() => setSaveState('error'));
   }, []);
 
+  const tag = useCallback((id: string, why: Reason) => setProgress((p) => tagMistake(p, id, why)), []);
+
   const current = useRef(progress);
   current.current = progress;
 
@@ -89,7 +92,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       const o = JSON.parse(text);
       if (!o || typeof o !== 'object' || typeof o.ans !== 'object') return 'Это не файл прогресса тренажёра.';
       makeBackup(current.current, 'Перед загрузкой прогресса').catch(() => {});
-      setProgress((p) => mergeProgress(p, { ...emptyProgress(), ...o }));
+      const legacy = fromLegacy(o);
+      setProgress((p) => mergeProgress(p, legacy ?? { ...emptyProgress(), ...o }));
       return null;
     } catch {
       return 'Не удалось прочитать файл: он повреждён или это не JSON.';
@@ -125,8 +129,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, setRoutine, mergeIn, backups, restore }),
-    [progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, setRoutine, mergeIn, backups, restore],
+    () => ({ progress, loaded, saveState, answer, tag, importJson, exportJson, reset, saveExam, setRoutine, mergeIn, backups, restore }),
+    [progress, loaded, saveState, answer, tag, importJson, exportJson, reset, saveExam, setRoutine, mergeIn, backups, restore],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

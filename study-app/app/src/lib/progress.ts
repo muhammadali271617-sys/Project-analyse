@@ -11,7 +11,12 @@ export type AnswerRecord = {
   streak: number; // correct in a row, counted once per day
   fixed: boolean; // mistake considered learned
   sure?: boolean; // learner said "уверен" before the last answer
+  why?: Reason; // learner's own reason for the last mistake (Mistake DNA)
 };
+
+/** Mistake reasons, the same six as in the original trainer. */
+export const REASONS = ['theory', 'calc', 'read', 'drcr', 'term', 'guess'] as const;
+export type Reason = (typeof REASONS)[number];
 
 export type Progress = {
   v: 1;
@@ -64,6 +69,7 @@ export function recordAnswer(p: Progress, q: Question, ok: boolean, sure: boolea
     streak,
     fixed,
     sure,
+    ...(prev?.why && !ok ? { why: prev.why } : {}),
   };
   const k = dayKey(now);
   return {
@@ -279,4 +285,57 @@ export function missionDone(p: Progress, m: Mission): number {
   let n = 0;
   for (const [id, r] of Object.entries(p.ans)) if (id.startsWith(m.tid + '|') && dayKey(r.last) === m.day) n++;
   return n;
+}
+
+/** Tags the last mistake on a question with the learner's reason. */
+export function tagMistake(p: Progress, id: string, why: Reason): Progress {
+  const r = p.ans[id];
+  if (!r) return p;
+  // +1 ms so the tagged record wins the merge with an older cloud copy.
+  return { ...p, ans: { ...p.ans, [id]: { ...r, why, last: r.last + 1 } }, updatedAt: Date.now() };
+}
+
+/** Mistake DNA: why mistakes happen, where, and how often a confident answer was wrong. */
+export function mistakeDna(p: Progress) {
+  const reasons: Record<Reason, number> = { theory: 0, calc: 0, read: 0, drcr: 0, term: 0, guess: 0 };
+  const byTopic: Record<string, number> = {};
+  let open = 0;
+  let sureWrong = 0;
+  let untagged = 0;
+  for (const [id, r] of Object.entries(p.ans)) {
+    if (r.fixed || r.lastOk) continue;
+    open++;
+    const tid = id.split('|')[0];
+    byTopic[tid] = (byTopic[tid] ?? 0) + 1;
+    if (r.sure === true) sureWrong++;
+    if (r.why) reasons[r.why]++;
+    else untagged++;
+  }
+  const topics = Object.entries(byTopic).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  return { open, sureWrong, untagged, reasons, topics };
+}
+
+/** Converts progress exported from the original HTML trainer (acca_f3_trainer_v1) into the app format. */
+export function fromLegacy(o: Record<string, unknown>, now = Date.now()): Progress | null {
+  const ans = o.ans as Record<string, { f?: number; h?: number; n?: number; ok?: number; t?: number }> | undefined;
+  if (!ans || typeof ans !== 'object') return null;
+  const first = Object.values(ans)[0];
+  if (o.app !== 'acca-f3-trainer' && !(first && 'f' in first)) return null;
+  const mis = (o.mis ?? {}) as Record<string, { fx?: number; r?: string }>;
+  const out: Record<string, AnswerRecord> = {};
+  for (const [id, a] of Object.entries(ans)) {
+    const n = Math.max(1, a.n ?? 1);
+    const lastOk = !!a.ok;
+    const ok = Math.min(n, (a.f ? n - (lastOk ? 0 : 1) : lastOk ? 1 : 0));
+    const open = !!mis[id] && !mis[id].fx;
+    const last = a.t ?? now;
+    const why = REASONS.includes(mis[id]?.r as Reason) ? (mis[id].r as Reason) : undefined;
+    out[id] = { n, ok: Math.max(0, ok), lastOk, last, due: lastOk && !open ? last + 3 * DAY : now, streak: lastOk && !open ? 1 : 0, fixed: lastOk && !open, ...(why ? { why } : {}) };
+  }
+  const days: Record<string, number> = {};
+  for (const [d, v] of Object.entries((o.days ?? {}) as Record<string, number>)) if (typeof v === 'number') days[d] = v;
+  const exams: ExamResult[] = ((o.exams ?? []) as { d?: number; score?: number; dur?: number }[])
+    .filter((e) => typeof e.score === 'number' && e.d)
+    .map((e) => ({ at: e.d!, pct: e.score!, a: 0, b: 0, minutes: Math.round((e.dur ?? 0) / 60) }));
+  return { v: 1, ans: out, xp: typeof o.xp === 'number' ? o.xp : 0, days, exams, updatedAt: now };
 }

@@ -1,0 +1,25 @@
+# Free Supabase projects pause after 7 days without activity. One small read a day keeps the cloud awake.
+# Uses only the public anon key (it is in the app anyway); Row Level Security returns no rows to it.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping the database through the REST API
+        env:
+          URL: https://jssyeowhemwkmicvcxsv.supabase.co
+          KEY: sb_publishable_z47oREntuLxAvXaSUV6UMw_9awruO-Z
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/rest/v1/progress?select=user_id&limit=1" -H "apikey: $KEY")
+          echo "HTTP $code"
+          # 200 is normal. 404 means the tables are not created yet (run supabase-schema.sql). Anything else is worth a look.
+          [ "$code" = 200 ] || [ "$code" = 404 ]

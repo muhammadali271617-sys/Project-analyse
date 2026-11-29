@@ -7,6 +7,9 @@ import { Body, Button, Card, Label } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { ansText, localizeQ, scoreQ, type Question } from '@/lib/engine';
 import { useI18n } from '@/lib/i18n';
+import { REASONS } from '@/lib/progress';
+import { useProgress } from '@/lib/progress-store';
+import { reasonLabel } from '@/lib/reason-names';
 import { useTopics } from '@/lib/use-topics';
 
 type PartResp = number | number[] | string | undefined;
@@ -26,6 +29,8 @@ export function QuestionView({
   const c = useTheme();
   const { lang, t, tx } = useI18n();
   const q = useMemo(() => localizeQ(q0, lang), [q0, lang]);
+  const { progress, tag } = useProgress();
+  const why = progress.ans[q.id]?.why;
   const parts = q.k === 'multi' ? q.parts! : [q];
   const [resp, setResp] = useState<PartResp[]>(() => parts.map(() => undefined));
   const [sure, setSure] = useState<boolean | undefined>(undefined);
@@ -140,6 +145,16 @@ export function QuestionView({
             )}
             {!!q.ex && <RichText html={q.ex} size={15} />}
           </Card>
+          {!result.ok && !exam && (
+            <Card>
+              <Label>{tx('Почему ошибка? Один тап поможет в работе над ошибками', 'Nega xato? Bir bosish xatolar ustida ishlashga yordam beradi', 'Why the mistake? One tap helps your mistake review')}</Label>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {REASONS.map((r) => (
+                  <Chip key={r} label={reasonLabel(r, tx)} on={why === r} onPress={() => tag(q.id, r)} />
+                ))}
+              </View>
+            </Card>
+          )}
           <Button title={t('q.next')} onPress={onNext} />
         </>
       )}
