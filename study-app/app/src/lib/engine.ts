@@ -87,3 +87,8 @@ export function buildMini(m: MiniExam, seed: number): string[] {
   }
   return [...ids];
 }
+
+/** Localised content (uz/en overlays, Russian fallback per field). */
+export const topicFor = (tid: string, lang: string): Topic | undefined => E.topicFor(tid, lang);
+export const glossaryFor = (lang: string): [string, string, string][] => E.glossaryFor(lang) as [string, string, string][];
+export const formulasFor = (lang: string): [string, string][] => E.formulasFor(lang) as [string, string][];

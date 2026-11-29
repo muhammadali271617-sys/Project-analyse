@@ -6,13 +6,15 @@ import { UpdateBanner } from '@/components/update-banner';
 import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { CARDS, FORMULAS, GLOSSARY, MINI_EXAMS, topicById } from '@/lib/engine';
+import { useTopics } from '@/lib/use-topics';
 import { useI18n } from '@/lib/i18n';
 import { dayStreak, dueMistakes, missionDone, predictedScore, unseenCount } from '@/lib/progress';
 import { useProgress } from '@/lib/progress-store';
 
 export default function TodayScreen() {
+  const L10 = useTopics();
   const c = useTheme();
-  const { t, days, lang } = useI18n();
+  const { t, days } = useI18n();
   const { progress, loaded } = useProgress();
   const due = dueMistakes(progress).length;
   const streak = dayStreak(progress);
@@ -22,7 +24,7 @@ export default function TodayScreen() {
   const greeting = t(hour < 12 ? 'greet.morning' : hour < 18 ? 'greet.day' : 'greet.evening');
 
   const m = progress.mission;
-  const topic = m ? topicById(m.tid) : undefined;
+  const topic = m ? L10.topic(m.tid) : undefined;
   const done = m ? Math.min(missionDone(progress, m), m.target) : 0;
   const complete = !!m && done >= m.target;
 
@@ -44,7 +46,7 @@ export default function TodayScreen() {
         ) : (
           <>
             <Text style={[styles.heroTitle, { color: c.onAccent }]}>
-              {topic ? t('mission.goal', { n: m!.target, topic: `${topic.icon} ${lang === 'ru' ? topic.name : topic.en}` }) : '…'}
+              {topic ? t('mission.goal', { n: m!.target, topic: `${topic.icon} ${topic.name}` }) : '…'}
             </Text>
             {m && <Bar value={(done / m.target) * 100} />}
             <Text style={[styles.heroText, { color: c.onAccent }]}>{m ? t('mission.progress', { done, n: m.target }) : ''}</Text>

@@ -8,12 +8,14 @@ import { QuestionView } from '@/components/question-view';
 import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { MINI_EXAMS, buildExam, buildMini, topicById } from '@/lib/engine';
+import { useTopics } from '@/lib/use-topics';
 import { questionFromId } from '@/lib/progress';
 import { useProgress } from '@/lib/progress-store';
 
 type Mark = { id: string; got: number; max: number; b: boolean };
 
 export default function ExamScreen() {
+  const L10 = useTopics();
   const c = useTheme();
   const { answer, saveExam } = useProgress();
   const { mini: miniId } = useLocalSearchParams<{ mini?: string }>();
@@ -68,7 +70,7 @@ export default function ExamScreen() {
         <H1>{mini ? mini.title : 'Пробный экзамен'}</H1>
         <Card>
           {mini ? (
-            <Body>{ids.length} вопросов, {mini.minutes} минут. Темы: {mini.tids.map((t) => topicById(t)?.name).join(', ')}.</Body>
+            <Body>{ids.length} вопросов, {mini.minutes} минут. Темы: {mini.tids.map((t) => L10.topic(t)?.name).join(', ')}.</Body>
           ) : (
             <>
               <Body>Section A: 35 вопросов по 2 балла.</Body>
@@ -105,7 +107,7 @@ export default function ExamScreen() {
             <H2>Где больше всего ошибок</H2>
             {res.weak.map(([tid, n]) => (
               <Body key={tid}>
-                {topicById(tid)?.icon} {topicById(tid)?.name}: {n}
+                {L10.topic(tid)?.icon} {L10.topic(tid)?.name}: {n}
               </Body>
             ))}
           </Card>

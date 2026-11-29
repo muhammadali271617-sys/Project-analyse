@@ -8,12 +8,14 @@ import { useTheme } from '@/hooks/use-theme';
 import { MODES, RATES, AUDIO_BASE, type AudioMode } from '@/lib/audio-common';
 import { deleteDownloads, downloadedBytes, isDownloaded } from '@/lib/audio-files';
 import { AREAS, TOPICS, topicById } from '@/lib/engine';
+import { useTopics } from '@/lib/use-topics';
 import { usePlayer } from '@/lib/player';
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 type Manifest = Record<string, Partial<Record<AudioMode, number>>>;
 
 export default function ListenScreen() {
+  const L10 = useTopics();
   const c = useTheme();
   const p = usePlayer();
   const [man, setMan] = useState<Manifest>({});
@@ -34,7 +36,7 @@ export default function ListenScreen() {
     }
   }, [p.track, p.loading]);
 
-  const cur = p.track ? topicById(p.track.tid) : null;
+  const cur = p.track ? L10.topic(p.track.tid) : null;
 
   return (
     <Screen>
@@ -77,7 +79,7 @@ export default function ListenScreen() {
       {!!p.error && <Body>{p.error}</Body>}
 
       <Label>Уроки по темам</Label>
-      {TOPICS.map((t) => (
+      {L10.topics.map((t) => (
         <View key={t.id} style={[styles.row, { borderColor: c.line }]}>
           <Text style={styles.icon}>{t.icon}</Text>
           <View style={{ flex: 1, minWidth: 0, gap: 6 }}>

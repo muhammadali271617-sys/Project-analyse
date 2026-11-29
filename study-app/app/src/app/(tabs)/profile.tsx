@@ -5,6 +5,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { TOPICS } from '@/lib/engine';
+import { useTopics } from '@/lib/use-topics';
 import { plural } from '@/lib/format';
 import { dayStreak, predictedScore, stats, topicStats, unseenCount } from '@/lib/progress';
 import { LANGS, useI18n } from '@/lib/i18n';
@@ -17,6 +18,7 @@ import { THEME_MODES, useThemeMode } from '@/lib/theme-mode';
 import type { Backup } from '@/lib/storage';
 
 export default function ProfileScreen() {
+  const L10 = useTopics();
   const c = useTheme();
   const { progress, saveState, exportJson, importJson, reset, backups, restore } = useProgress();
   const [mode, setMode] = useState<'none' | 'export' | 'import'>('none');
@@ -83,7 +85,7 @@ export default function ProfileScreen() {
 
       <Card>
         <H2>Готовность по темам</H2>
-        {TOPICS.map((t) => {
+        {L10.topics.map((t) => {
           const s = topicStats(progress, t.id);
           return (
             <View key={t.id} style={styles.topic}>

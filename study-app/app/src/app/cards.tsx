@@ -8,6 +8,7 @@ import { RichText } from '@/components/rich-text';
 import { Bar, Body, Button, Card, H1, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { CARDS, topicById } from '@/lib/engine';
+import { useTopics } from '@/lib/use-topics';
 
 const KEY = 'acca_fa_cards_v1';
 const DAYS = [0, 1, 3, 7, 16, 35];
@@ -15,6 +16,7 @@ const DAY = 86_400_000;
 type Box = Record<string, { box: number; due: number }>;
 
 export default function CardsScreen() {
+  const L10 = useTopics();
   const c = useTheme();
   const [boxes, setBoxes] = useState<Box | null>(null);
   const [flip, setFlip] = useState(false);
@@ -59,7 +61,7 @@ export default function CardsScreen() {
         <>
           <Pressable onPress={() => setFlip(!flip)} accessibilityRole="button" accessibilityHint="Перевернуть карточку">
             <Card style={{ minHeight: 220, justifyContent: 'center' }}>
-              <Label>{topicById(card.tid)?.name}</Label>
+              <Label>{L10.topic(card.tid)?.name}</Label>
               <RichText html={flip ? card.back : card.front} size={flip ? 16 : 22} />
               {!flip && <Body muted>Нажмите, чтобы перевернуть</Body>}
             </Card>

@@ -6,12 +6,14 @@ import { QuestionView } from '@/components/question-view';
 import { Bar, Body, Button, Card, H1, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { topicById } from '@/lib/engine';
+import { useTopics } from '@/lib/use-topics';
 import { useI18n } from '@/lib/i18n';
 import { packIds } from '@/lib/packs';
 import { buildToday, buildTopic, dueMistakes, levelFor, missionDone, questionFromId, topicStats } from '@/lib/progress';
 import { useProgress } from '@/lib/progress-store';
 
 export default function PracticeScreen() {
+  const L10 = useTopics();
   const c = useTheme();
   const params = useLocalSearchParams<{ mode?: string; tid?: string; L?: string; pack?: string }>();
   const { progress, answer, loaded } = useProgress();
@@ -44,7 +46,7 @@ export default function PracticeScreen() {
   const focusTid = params.mode === 'mission' ? progress.mission?.tid : params.mode === 'topic' ? params.tid : undefined;
   const title =
     params.mode === 'topic' || params.mode === 'mission'
-      ? topicById(focusTid ?? '')?.name ?? 'Тема'
+      ? L10.topic(focusTid ?? '')?.name ?? 'Тема'
       : params.mode === 'quick'
         ? t('quick.title')
         : params.mode === 'pack'

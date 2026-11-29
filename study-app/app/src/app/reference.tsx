@@ -6,16 +6,18 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Card, H2, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { FORMULAS, GLOSSARY } from '@/lib/engine';
+import { useTopics } from '@/lib/use-topics';
 import { useI18n } from '@/lib/i18n';
 
 export default function ReferenceScreen() {
+  const L10 = useTopics();
   const c = useTheme();
   const { t } = useI18n();
   const [q, setQ] = useState('');
   const s = q.trim().toLowerCase();
   const has = (...xs: string[]) => !s || xs.some((x) => x.toLowerCase().includes(s));
-  const formulas = useMemo(() => FORMULAS.filter(([a, b]) => has(a, b)), [s]); // eslint-disable-line react-hooks/exhaustive-deps
-  const terms = useMemo(() => GLOSSARY.filter(([a, b, d]) => has(a, b, d)), [s]); // eslint-disable-line react-hooks/exhaustive-deps
+  const formulas = useMemo(() => L10.formulas.filter(([a, b]) => has(a, b)), [s, L10]); // eslint-disable-line react-hooks/exhaustive-deps
+  const terms = useMemo(() => L10.glossary.filter(([a, b, d]) => has(a, b, d)), [s, L10]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Screen tabs={false}>

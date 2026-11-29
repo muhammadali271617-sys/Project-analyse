@@ -5,7 +5,8 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { RichText } from '@/components/rich-text';
 import { Body, Button, Card, Label } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
-import { ansText, scoreQ, topicById, type Question } from '@/lib/engine';
+import { ansText, scoreQ, type Question } from '@/lib/engine';
+import { useTopics } from '@/lib/use-topics';
 
 type PartResp = number | number[] | string | undefined;
 
@@ -27,7 +28,7 @@ export function QuestionView({
   const [sure, setSure] = useState<boolean | undefined>(undefined);
   const [checked, setChecked] = useState(false);
   const [showHint, setShowHint] = useState(false);
-  const topic = topicById(q.tid);
+  const topic = useTopics().topic(q.tid);
 
   const setPart = (i: number, v: PartResp) => !checked && setResp((r) => r.map((x, j) => (j === i ? v : x)));
   const complete = resp.every((r) => r !== undefined && r !== '' && !(Array.isArray(r) && r.length === 0));

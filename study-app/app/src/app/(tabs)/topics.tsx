@@ -6,26 +6,28 @@ import { RichText } from '@/components/rich-text';
 import { Bar, Body, Button, Card, H1, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { AREAS, LEVELS, TOPICS } from '@/lib/engine';
+import { useTopics } from '@/lib/use-topics';
 import { topicStats } from '@/lib/progress';
 import { useProgress } from '@/lib/progress-store';
 
 export default function TopicsScreen() {
+  const L10 = useTopics();
   const c = useTheme();
   const { progress } = useProgress();
   const [open, setOpen] = useState<string | null>(null);
   const [theory, setTheory] = useState<string | null>(null);
-  const areas = Object.keys(AREAS).filter((a) => TOPICS.some((t) => t.area === a));
+  const areas = Object.keys(AREAS).filter((a) => L10.topics.some((t) => t.area === a));
 
   return (
     <Screen>
       <H1>Темы</H1>
-      <Body muted>{TOPICS.length} тем программы Financial Accounting, сгруппированы по разделам A–H.</Body>
+      <Body muted>{L10.topics.length} тем программы Financial Accounting, сгруппированы по разделам A–H.</Body>
       {areas.map((a) => (
         <View key={a} style={{ gap: 8 }}>
           <Label>
             {a}. {AREAS[a]}
           </Label>
-          {TOPICS.filter((t) => t.area === a).map((t) => {
+          {L10.topics.filter((t) => t.area === a).map((t) => {
             const s = topicStats(progress, t.id);
             const isOpen = open === t.id;
             return (
@@ -34,7 +36,7 @@ export default function TopicsScreen() {
                   <Text style={styles.icon}>{t.icon}</Text>
                   <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
                     <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>{t.name}</Text>
-                    <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t.en}</Text>
+                    {t.en !== t.name && <Text style={{ color: c.textSecondary, fontSize: 13 }}>{t.en}</Text>}
                     <Bar value={s.readiness} />
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
