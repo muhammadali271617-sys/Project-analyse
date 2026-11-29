@@ -40,6 +40,7 @@ function Root() {
           <Stack.Screen name="exam" options={{ presentation: 'card', gestureEnabled: false }} />
           <Stack.Screen name="account" options={{ presentation: 'card' }} />
           <Stack.Screen name="routine" options={{ presentation: 'card' }} />
+          <Stack.Screen name="cards" options={{ presentation: 'card' }} />
           <Stack.Screen name="reference" options={{ presentation: 'card' }} />
         </Stack>
         <NotificationRouter />
