@@ -1,10 +1,14 @@
-# Generates Audio Academy MP3s with a free neural voice and publishes them as the "audio-v1" release.
-# The app downloads each lesson on demand, so the APK stays small. Runs when the scripts change.
+# Generates Audio Academy MP3s with a free neural voice (edge-tts) and publishes them in the "audio-v1" release.
+# The app downloads each lesson on demand, so the APK stays small.
+# The free voice service limits request rates, so clips are spaced out, each finished topic is uploaded
+# at once, already published topics are skipped, and a nightly run continues where the last one stopped.
 name: Audio lessons
 
 on:
   push:
-    paths: ['study-app/packages/engine/tools/audio-scripts.js', 'study-app/packages/engine/tools/tts.py', 'study-app/packages/engine/src/content/**', '.github/workflows/audio.yml']
+    paths: ['study-app/packages/engine/tools/audio-scripts.js', 'study-app/packages/engine/tools/tts.py', '.github/workflows/audio.yml']
+  schedule:
+    - cron: '0 1 * * *'
   workflow_dispatch:
 
 permissions:
@@ -12,17 +16,25 @@ permissions:
 
 concurrency:
   group: audio
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: audio-v1
 
 jobs:
   tts:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     defaults:
       run:
         working-directory: study-app/packages/engine
     steps:
       - uses: actions/checkout@v4
+      - name: Create the release if missing
+        run: gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --prerelease --latest=false --title "Аудиоуроки" --notes "Аудиоуроки для приложения (Learn, Revise, Test по каждой теме). Скачиваются из приложения."
+      - name: Topics already published
+        run: gh release view $TAG --json assets --jq '.assets[].name | select(endswith(".dur.json")) | sub(".dur.json$"; "")' | tee "$RUNNER_TEMP/skip"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -31,15 +43,16 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: pip install edge-tts==7.4.1
-      - run: node tools/audio-scripts.js ../../../scripts
-      - run: python tools/tts.py ../../../scripts ../../../audio
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: audio-v1
-          name: Аудиоуроки
-          body: Аудиоуроки для приложения (Learn, Revise, Test по каждой теме). Скачиваются из приложения.
-          prerelease: true
-          make_latest: false
-          files: |
-            audio/*.mp3
-            audio/manifest.json
+      - run: node tools/audio-scripts.js "$RUNNER_TEMP/scripts"
+      - name: Generate and upload each finished topic
+        env:
+          UPLOAD_CMD: gh release upload audio-v1 --clobber ${{ runner.temp }}/audio/{tid}-learn.mp3 ${{ runner.temp }}/audio/{tid}-revise.mp3 ${{ runner.temp }}/audio/{tid}-test.mp3 ${{ runner.temp }}/audio/{tid}.dur.json
+        run: python tools/tts.py "$RUNNER_TEMP/scripts" "$RUNNER_TEMP/audio" "$RUNNER_TEMP/skip"
+      - name: Merge per-topic durations into manifest.json
+        if: always()
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p m && cd m
+          gh release download $TAG -R ${{ github.repository }} -p '*.dur.json' --clobber || true
+          python3 -c "import json,glob; t={}; [t.update(json.load(open(f))) for f in glob.glob('*.dur.json')]; json.dump({'version':1,'topics':t}, open('manifest.json','w')); print(len(t), 'topics published')"
+          gh release upload $TAG -R ${{ github.repository }} --clobber manifest.json
