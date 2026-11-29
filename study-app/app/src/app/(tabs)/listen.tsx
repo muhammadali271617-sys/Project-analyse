@@ -1,38 +1,150 @@
-import { StyleSheet, Text, View } from 'react-native';
+// Audio Academy: Learn / Revise / Test for every topic. Plays in the background and on the lock screen;
+// lessons download on first play and then work offline.
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Body, Card, H1, H2, Label, Screen } from '@/components/ui';
+import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
-import { AREAS, TOPICS } from '@/lib/engine';
+import { MODES, RATES, AUDIO_BASE, type AudioMode } from '@/lib/audio-common';
+import { deleteDownloads, downloadedBytes, isDownloaded } from '@/lib/audio-files';
+import { AREAS, TOPICS, topicById } from '@/lib/engine';
+import { usePlayer } from '@/lib/player';
 
-// Этап 5: здесь будут аудиолекции и плейлист «на дорогу». Пока экран показывает, что появится.
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+type Manifest = Record<string, Partial<Record<AudioMode, number>>>;
+
 export default function ListenScreen() {
   const c = useTheme();
+  const p = usePlayer();
+  const [man, setMan] = useState<Manifest>({});
+  const [bytes, setBytes] = useState(0);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return; // GitHub release files have no CORS headers; durations are a nicety
+    fetch(`${AUDIO_BASE}manifest.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((m) => m && setMan(m.topics))
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    try {
+      setBytes(downloadedBytes());
+    } catch {
+      setBytes(0);
+    }
+  }, [p.track, p.loading]);
+
+  const cur = p.track ? topicById(p.track.tid) : null;
+
   return (
     <Screen>
       <H1>Слушать</H1>
-      <Card>
-        <H2>Плейлист на дорогу</H2>
-        <Body muted>
-          Каждое утро приложение будет собирать 20–40 минут из лекций и аудио-квизов по вашим слабым темам. Играет в фоне, управляется
-          кнопками наушников.
-        </Body>
-        <Label>Появится на этапе 5</Label>
-      </Card>
-      <Label>Лекции по темам</Label>
+
+      {p.track && cur ? (
+        <Card tone="accent">
+          <Text style={{ color: c.onAccent, fontWeight: '700', opacity: 0.85 }}>
+            {MODES.find((m) => m.id === p.track!.mode)?.name}
+          </Text>
+          <Text style={{ color: c.onAccent, fontSize: 20, fontWeight: '800' }}>
+            {cur.icon} {cur.name}
+          </Text>
+          <Bar value={p.duration ? (p.position / p.duration) * 100 : 0} />
+          <Text style={{ color: c.onAccent, fontVariant: ['tabular-nums'] }}>
+            {mmss(p.position)} / {mmss(p.duration)}
+          </Text>
+          <View style={styles.controls}>
+            <Ctl label="−15" onPress={() => p.skip(-15)} color={c.onAccent} />
+            <Ctl label={p.loading ? '…' : p.playing ? 'Пауза' : 'Играть'} onPress={p.toggle} color={c.onAccent} big />
+            <Ctl label="+15" onPress={() => p.skip(15)} color={c.onAccent} />
+          </View>
+          <View style={styles.controls}>
+            {RATES.map((r) => (
+              <Pressable key={r} onPress={() => p.setRate(r)} style={[styles.rate, { borderColor: c.onAccent, opacity: p.rate === r ? 1 : 0.55 }]}>
+                <Text style={{ color: c.onAccent, fontWeight: '700' }}>{r}×</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Card>
+      ) : (
+        <Card>
+          <H2>Учитесь, когда не можете смотреть на экран</H2>
+          <Body muted>
+            Learn объясняет тему, Revise быстро повторяет, Test задаёт вопросы с паузой на ответ. Играет в фоне и при заблокированном экране,
+            управляется кнопками наушников. После первого прослушивания урок работает без интернета.
+          </Body>
+        </Card>
+      )}
+      {!!p.error && <Body>{p.error}</Body>}
+
+      <Label>Уроки по темам</Label>
       {TOPICS.map((t) => (
         <View key={t.id} style={[styles.row, { borderColor: c.line }]}>
           <Text style={styles.icon}>{t.icon}</Text>
-          <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
             <Text style={{ color: c.text, fontWeight: '600' }}>{t.name}</Text>
-            <Text style={{ color: c.textSecondary, fontSize: 13 }}>{AREAS[t.area]} · лекция готовится</Text>
+            <Text style={{ color: c.textSecondary, fontSize: 12 }}>{AREAS[t.area]}</Text>
+            <View style={styles.modes}>
+              {MODES.map((m) => {
+                const on = p.track?.tid === t.id && p.track.mode === m.id;
+                let saved = false;
+                try {
+                  saved = isDownloaded(t.id, m.id);
+                } catch {}
+                const d = man[t.id]?.[m.id];
+                return (
+                  <Pressable
+                    key={m.id}
+                    onPress={() => (on ? p.toggle() : p.play({ tid: t.id, mode: m.id }))}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${m.name}, ${m.note}`}
+                    style={[styles.mode, { borderColor: on ? c.accent : c.line, backgroundColor: on ? c.accentSoft : 'transparent' }]}>
+                    <Text style={{ color: on ? c.accent : c.text, fontWeight: '700' }}>
+                      {on && p.playing ? '❚❚ ' : '▶ '}
+                      {m.name}
+                    </Text>
+                    <Text style={{ color: c.textSecondary, fontSize: 11 }}>
+                      {d ? mmss(d) : ''}
+                      {saved ? ' · офлайн' : ''}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </View>
       ))}
+
+      {bytes > 0 && (
+        <Card>
+          <Body muted>Скачано аудио: {(bytes / 1048576).toFixed(1)} МБ.</Body>
+          <Button
+            kind="secondary"
+            title="Удалить скачанное"
+            onPress={() => {
+              deleteDownloads();
+              setBytes(0);
+            }}
+          />
+        </Card>
+      )}
     </Screen>
   );
 }
 
+function Ctl({ label, onPress, color, big }: { label: string; onPress: () => void; color: string; big?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" hitSlop={8} style={[styles.ctl, big && { paddingHorizontal: 26 }, { borderColor: color }]}>
+      <Text style={{ color, fontWeight: '800', fontSize: big ? 18 : 15 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  icon: { fontSize: 22, opacity: 0.8 },
+  row: { flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  icon: { fontSize: 22, opacity: 0.85, marginTop: 2 },
+  modes: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  mode: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 7, minWidth: 86 },
+  controls: { flexDirection: 'row', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 4 },
+  ctl: { borderWidth: 1.5, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10 },
+  rate: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
 });

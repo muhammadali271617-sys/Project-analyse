@@ -28,7 +28,8 @@ async def clip(text: str, name: str) -> Path:
         try:
             await edge_tts.Communicate(text, VOICE, rate="-5%").save(str(p))
             return p
-        except Exception:  # rate limit or network hiccup
+        except Exception as e:  # rate limit or network hiccup
+            print(f"retry {name}: {type(e).__name__}: {e}", flush=True)
             await asyncio.sleep(3 * (attempt + 1))
     raise RuntimeError(f"TTS failed for {name}")
 

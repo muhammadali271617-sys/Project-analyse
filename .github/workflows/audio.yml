@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - run: pip install edge-tts==7.0.2
+      - run: pip install edge-tts==7.4.1
       - run: node tools/audio-scripts.js ../../../scripts
       - run: python tools/tts.py ../../../scripts ../../../audio
       - uses: softprops/action-gh-release@v2
