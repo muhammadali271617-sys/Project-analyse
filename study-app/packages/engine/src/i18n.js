@@ -7,6 +7,8 @@ import EN from './content/i18n/en/base.js';
 import UZ_Q1 from './content/i18n/uz/questions_l1.js';
 import EN_Q1 from './content/i18n/en/questions_l1.js';
 import { CARDS } from './cards.js';
+import UZ_T1 from './content/i18n/uz/theory_1.js';
+import EN_T1 from './content/i18n/en/theory_1.js';
 
 const LANGS = ['ru', 'uz', 'en'];
 const TR = { uz: UZ, en: EN };
@@ -30,6 +32,8 @@ const TF = { uz: ['To‘g‘rimi yoki yo‘qmi?', ['To‘g‘ri', 'Noto‘g‘ri
 const CARD_UI = { uz: { term: 'Inglizcha qanday: ', formula: 'Formula: ' }, en: { term: 'In English: ', formula: 'Formula: ' } };
 // English topic names already live in the engine.
 for (const t of TOPICS) EN.topics[t.id] = Object.assign({ name: t.en }, EN.topics[t.id]);
+// theory and hints, merged per topic
+for (const [lang, packs] of [['uz', [UZ_T1]], ['en', [EN_T1]]]) for (const pack of packs) for (const [tid, v] of Object.entries(pack)) TR[lang].topics[tid] = Object.assign({}, TR[lang].topics[tid], v);
 
 function localize(kind, id, lang, fallback) {
   if (lang === 'ru' || !TR[lang]) return fallback;
@@ -108,6 +112,7 @@ function coverage(lang) {
   const n = (kind, keys) => keys.filter((k) => localize(kind, k, lang, undefined) !== undefined).length / keys.length;
   return {
     topics: n('topics', TOPICS.map((t) => t.id)),
+    theory: TOPICS.filter((t) => (localize('topics', t.id, lang, {}) || {}).theory).length / TOPICS.length,
     glossary: n('glossary', GLOSSARY.map((g) => g[0])),
     formulas: n('formulas', FORMULAS.map((f) => f[0])),
     questions: n('questions', TOPICS.flatMap((t) => t.con.map((c) => conKey(t.id, c)))),

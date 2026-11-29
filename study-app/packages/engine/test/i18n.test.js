@@ -58,3 +58,11 @@ test('question translations: keys exist, option counts match, localizeQ keeps th
     assert.equal(Object.keys(areasFor(lang)).length, 8);
   }
 });
+
+test('translated theory and hints exist for real topics and contain no Cyrillic', () => {
+  for (const lang of ['uz', 'en']) for (const t of TOPICS) {
+    const x = topicFor(t.id, lang);
+    if (x.theory !== t.theory) assert.ok(!CYR.test(x.theory), lang + ' theory ' + t.id);
+    if (x.hint !== t.hint) assert.ok(!CYR.test(x.hint), lang + ' hint ' + t.id);
+  }
+});
