@@ -84,17 +84,17 @@ const HAND = [
 
 const strip = (s) => String(s ?? '').trim();
 const CARDS = [];
-const add = (prefix, i, tid, front, back, sub) => CARDS.push({ id: prefix + '-' + String(i + 1).padStart(4, '0'), tid, front, back, meta: Object.assign({ topic: tid, sub }, META) });
+const add = (prefix, i, tid, front, back, sub, src) => CARDS.push({ id: prefix + '-' + String(i + 1).padStart(4, '0'), tid, front, back, src, meta: Object.assign({ topic: tid, sub }, META) });
 
-GLOSSARY.forEach(([en, ru, ex], i) => add('GL', i, tidFor(en), '<b>' + en + '</b>', ru + '<br>' + ex, 'glossary EN→RU'));
-GLOSSARY.forEach(([en, ru, ex], i) => add('GR', i, tidFor(en), 'Как по-английски: <b>' + ru + '</b>?', '<b>' + en + '</b><br>' + ex, 'glossary RU→EN'));
-FORMULAS.forEach(([name, f], i) => add('FM', i, tidFor(name), 'Формула: <b>' + name + '</b>', f, 'formula'));
-HAND.forEach(([tid, f, b], i) => add('HD', i, tid, '<b>' + f + '</b>', b, 'term'));
+GLOSSARY.forEach(([en, ru, ex], i) => add('GL', i, tidFor(en), '<b>' + en + '</b>', ru + '<br>' + ex, 'glossary EN→RU', { kind: 'glossary', key: en, dir: 'en' }));
+GLOSSARY.forEach(([en, ru, ex], i) => add('GR', i, tidFor(en), 'Как по-английски: <b>' + ru + '</b>?', '<b>' + en + '</b><br>' + ex, 'glossary RU→EN', { kind: 'glossary', key: en, dir: 'local' }));
+FORMULAS.forEach(([name, f], i) => add('FM', i, tidFor(name), 'Формула: <b>' + name + '</b>', f, 'formula', { kind: 'formula', key: name }));
+HAND.forEach(([tid, f, b], i) => add('HD', i, tid, '<b>' + f + '</b>', b, 'term', { kind: 'hand', key: f }));
 let qi = 0;
-for (const t of TOPICS) for (const c of t.con) {
+for (const t of TOPICS) t.con.forEach((c, ci) => {
   const ans = c.k === 'mr' ? c.a.map((k) => '• ' + c.o[k]).join('<br>') : c.o[c.a];
   const front = strip(c.q).replace(/^Верно ли утверждение\?<br>/, 'Верно или нет?<br>');
-  add('Q' + t.id.toUpperCase(), qi++, t.id, front, '<b>' + ans + '</b>' + (c.ex ? '<br>' + c.ex : ''), 'question');
-}
+  add('Q' + t.id.toUpperCase(), qi++, t.id, front, '<b>' + ans + '</b>' + (c.ex ? '<br>' + c.ex : ''), 'question', { kind: 'question', key: c.meta ? c.meta.id : t.id + '#' + ci, tid: t.id, idx: ci });
+});
 
 export { CARDS };

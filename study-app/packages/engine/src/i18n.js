@@ -1,12 +1,33 @@
 // Content localisation. Russian is the base language; uz (Latin) and en are overlays keyed by stable ids.
 // Missing translations fall back to Russian, so partial packs are safe to ship.
-import { TOPICS, TMAP } from './core.js';
+import { TOPICS, TMAP, pool } from './core.js';
 import { GLOSSARY, FORMULAS } from './reference.js';
 import UZ from './content/i18n/uz/base.js';
 import EN from './content/i18n/en/base.js';
+import UZ_Q1 from './content/i18n/uz/questions_l1.js';
+import EN_Q1 from './content/i18n/en/questions_l1.js';
+import { CARDS } from './cards.js';
 
 const LANGS = ['ru', 'uz', 'en'];
 const TR = { uz: UZ, en: EN };
+UZ.questions = Object.assign({}, UZ_Q1);
+EN.questions = Object.assign({}, EN_Q1);
+
+/** Syllabus areas A–H. */
+const AREAS = {
+  A: 'Контекст финансовой отчётности', B: 'Качественные характеристики', C: 'Двойная запись и документы', D: 'Учёт операций',
+  E: 'Пробный баланс и сверки', F: 'Подготовка отчётности', G: 'Консолидация', H: 'Интерпретация',
+};
+UZ.areas = {
+  A: 'Moliyaviy hisobot konteksti', B: 'Sifat xususiyatlari', C: 'Ikki tomonlama yozuv va hujjatlar', D: 'Operatsiyalar hisobi',
+  E: 'Sinov balansi va solishtirishlar', F: 'Hisobot tayyorlash', G: 'Konsolidatsiya', H: 'Tahlil va talqin',
+};
+EN.areas = {
+  A: 'The context of financial reporting', B: 'Qualitative characteristics', C: 'Double entry and documents', D: 'Recording transactions',
+  E: 'Trial balance and reconciliations', F: 'Preparing financial statements', G: 'Consolidation', H: 'Interpretation',
+};
+const TF = { uz: ['To‘g‘rimi yoki yo‘qmi?', ['To‘g‘ri', 'Noto‘g‘ri'], 'To‘g‘ri', 'Noto‘g‘ri'], en: ['True or false?', ['True', 'False'], 'True', 'False'] };
+const CARD_UI = { uz: { term: 'Inglizcha qanday: ', formula: 'Formula: ' }, en: { term: 'In English: ', formula: 'Formula: ' } };
 // English topic names already live in the engine.
 for (const t of TOPICS) EN.topics[t.id] = Object.assign({ name: t.en }, EN.topics[t.id]);
 
@@ -36,6 +57,52 @@ function formulasFor(lang) {
     return v ? [v[0], v[1] || f] : [name, f];
   });
 }
+/** Areas map {A: name, ...} in the requested language. */
+function areasFor(lang) {
+  const out = {};
+  for (const k of Object.keys(AREAS)) out[k] = localize('areas', k, lang, AREAS[k]);
+  return out;
+}
+const conKey = (tid, c) => (c.meta ? c.meta.id : tid + '#' + TMAP[tid].con.indexOf(c));
+function trQuestion(key, lang) { return localize('questions', key, lang, undefined); }
+/** Translated copy of a question from getQ (same answer indices); untranslated questions come back unchanged. */
+function localizeQ(q, lang) {
+  if (!q || lang === 'ru' || !TR[lang] || !q.tid) return q;
+  const sp = (pool(q.tid, q.L) || [])[q.i];
+  if (!sp || !sp.c) return q; // generated questions: not translated yet
+  const v = trQuestion(conKey(q.tid, sp.c), lang);
+  if (!v) return q;
+  if (!Array.isArray(v[1])) return Object.assign({}, q, { q: TF[lang][0] + '<br><i>«' + v[0] + '»</i>', o: TF[lang][1].slice(), ex: v[1] || q.ex, lang });
+  const map = q.o.map((s) => sp.c.o.indexOf(s));
+  if (map.some((k) => k < 0 || k >= v[1].length)) return q;
+  return Object.assign({}, q, { q: v[0], o: map.map((k) => v[1][k]), ex: v[2] === undefined ? q.ex : v[2], lang });
+}
+/** Flashcard in the requested language (falls back to Russian when a piece is missing). */
+function cardFor(card, lang) {
+  if (!card || lang === 'ru' || !TR[lang] || !card.src) return card;
+  const src = card.src, ui = CARD_UI[lang];
+  if (src.kind === 'glossary') {
+    const v = localize('glossary', src.key, lang, null);
+    if (!v) return card;
+    return Object.assign({}, card, src.dir === 'en' ? { front: '<b>' + src.key + '</b>', back: v[0] + '<br>' + v[1] } : { front: ui.term + '<b>' + v[0] + '</b>?', back: '<b>' + src.key + '</b><br>' + v[1] }, { lang });
+  }
+  if (src.kind === 'formula') {
+    const f = FORMULAS.find((x) => x[0] === src.key), v = localize('formulas', src.key, lang, null);
+    return v ? Object.assign({}, card, { front: ui.formula + '<b>' + v[0] + '</b>', back: v[1] || f[1], lang }) : card;
+  }
+  if (src.kind === 'hand') {
+    const v = localize('cards', src.key, lang, null);
+    return v ? Object.assign({}, card, { front: '<b>' + v[0] + '</b>', back: v[1], lang }) : card;
+  }
+  if (src.kind === 'question') {
+    const v = trQuestion(src.key, lang), c = TMAP[src.tid].con[src.idx];
+    if (!v) return card;
+    if (!Array.isArray(v[1])) return Object.assign({}, card, { front: TF[lang][0] + '<br><i>«' + v[0] + '»</i>', back: '<b>' + (c.a === 0 ? TF[lang][2] : TF[lang][3]) + '</b><br>' + v[1], lang });
+    const ans = c.k === 'mr' ? c.a.map((k) => '• ' + v[1][k]).join('<br>') : v[1][c.a];
+    return Object.assign({}, card, { front: v[0], back: '<b>' + ans + '</b>' + (v[2] ? '<br>' + v[2] : ''), lang });
+  }
+  return card;
+}
 /** Share of items translated per kind, for progress tracking. */
 function coverage(lang) {
   const n = (kind, keys) => keys.filter((k) => localize(kind, k, lang, undefined) !== undefined).length / keys.length;
@@ -43,7 +110,9 @@ function coverage(lang) {
     topics: n('topics', TOPICS.map((t) => t.id)),
     glossary: n('glossary', GLOSSARY.map((g) => g[0])),
     formulas: n('formulas', FORMULAS.map((f) => f[0])),
+    questions: n('questions', TOPICS.flatMap((t) => t.con.map((c) => conKey(t.id, c)))),
+    cards: CARDS.filter((c) => cardFor(c, lang).lang === lang).length / CARDS.length,
   };
 }
 
-export { LANGS, TR as TRANSLATIONS, localize, topicFor, glossaryFor, formulasFor, coverage };
+export { LANGS, AREAS, TR as TRANSLATIONS, localize, topicFor, glossaryFor, formulasFor, areasFor, localizeQ, cardFor, coverage };

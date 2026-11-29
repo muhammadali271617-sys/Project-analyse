@@ -29,3 +29,32 @@ test('Russian is returned unchanged', () => {
   assert.deepEqual(glossaryFor('ru'), GLOSSARY);
   assert.equal(topicFor('tax', 'ru').name, TMAP.tax.name);
 });
+
+test('question translations: keys exist, option counts match, localizeQ keeps the answer', async () => {
+  const { localizeQ, LEVELS, pool, getQ, scoreQ, CARDS, cardFor, areasFor } = await import('../src/index.js');
+  const keys = new Map();
+  for (const t of TOPICS) t.con.forEach((c, i) => keys.set(c.meta ? c.meta.id : t.id + '#' + i, c));
+  const bad = [];
+  for (const [lang, tr] of Object.entries(TRANSLATIONS)) for (const [k, v] of Object.entries(tr.questions || {})) {
+    const c = keys.get(k);
+    if (!c) { bad.push(lang + ' unknown ' + k); continue; }
+    const isTF = !Array.isArray(v[1]);
+    if (isTF !== !!c.fixed) bad.push(lang + ' ' + k + ': true/false shape mismatch');
+    if (!isTF && v[1].length !== c.o.length) bad.push(lang + ' ' + k + ': option count');
+    if (CYR.test(JSON.stringify(v))) bad.push(lang + ' ' + k + ': Cyrillic');
+  }
+  assert.deepEqual(bad, []);
+  let checked = 0;
+  for (const lang of ['uz', 'en']) for (const t of TOPICS) for (const { n: L } of LEVELS) for (let i = 0; i < pool(t.id, L).length; i++) {
+    const q = getQ(t.id, L, i), lq = localizeQ(q, lang);
+    if (lq.lang !== lang) continue;
+    checked++;
+    assert.ok(scoreQ(lq, lq.a).ok);
+    assert.equal(new Set(lq.o).size, lq.o.length, lq.id + ' duplicate options');
+  }
+  assert.ok(checked > 0);
+  for (const lang of ['uz', 'en']) {
+    for (const c of CARDS) { const x = cardFor(c, lang); if (x.lang === lang) assert.ok(!CYR.test(x.front + x.back), lang + ' card ' + c.id); }
+    assert.equal(Object.keys(areasFor(lang)).length, 8);
+  }
+});
