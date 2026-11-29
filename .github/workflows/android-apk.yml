@@ -5,7 +5,8 @@ name: Android APK
 
 on:
   push:
-    paths: ['study-app/**', '.github/workflows/android-apk.yml']
+    # App code and the question engine only; audio scripts and other tools do not need a new APK.
+    paths: ['study-app/app/**', 'study-app/packages/engine/src/**']
   workflow_dispatch:
 
 permissions:
