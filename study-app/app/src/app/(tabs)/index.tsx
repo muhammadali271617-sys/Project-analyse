@@ -58,6 +58,14 @@ export default function TodayScreen() {
         )}
       </Card>
 
+      {loaded && !progress.routine && (
+        <Card>
+          <H2>{t('routine.title')}</H2>
+          <Body muted>{t('routine.text')}</Body>
+          <Button title={t('routine.button')} onPress={() => router.push('/routine')} />
+        </Card>
+      )}
+
       <View style={styles.stats}>
         <Stat label={t('stat.streak')} value={days(streak)} />
         <Stat label={t('stat.score')} value={score === null ? '—' : `${score}%`} note={score === null ? t('stat.scoreLater') : undefined} />

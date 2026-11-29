@@ -20,6 +20,7 @@ export type Progress = {
   examDate?: string;
   mission?: Mission;
   exams?: ExamResult[];
+  routine?: import('./routine').Routine;
   updatedAt: number;
 };
 
@@ -218,7 +219,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   const days: Record<string, number> = { ...a.days };
   for (const [d, n] of Object.entries(b.days ?? {})) days[d] = Math.max(days[d] ?? 0, n);
   const newer = (b.updatedAt ?? 0) > a.updatedAt ? b : a;
-  return { v: 1, ans, days, xp: Math.max(a.xp, b.xp ?? 0), examDate: newer.examDate ?? a.examDate ?? b.examDate, mission: newer.mission ?? a.mission, exams: mergeExams(a.exams, b.exams), updatedAt: Date.now() };
+  return { v: 1, ans, days, xp: Math.max(a.xp, b.xp ?? 0), examDate: newer.examDate ?? a.examDate ?? b.examDate, mission: newer.mission ?? a.mission, exams: mergeExams(a.exams, b.exams), routine: newer.routine ?? a.routine ?? b.routine, updatedAt: Date.now() };
 }
 
 /** Weakest practised topic below 80% readiness; otherwise the least practised topic, in syllabus order. */

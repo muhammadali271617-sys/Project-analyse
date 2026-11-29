@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import type { Question } from './engine';
 import { dayKey, emptyProgress, mergeProgress, pickMission, recordAnswer, type ExamResult, type Progress } from './progress';
+import { scheduleReminders, type Routine } from './routine';
 import { listBackups, loadProgress, logAttempt, makeBackup, readBackup, saveProgress, type Backup } from './storage';
 
 const DAY = 24 * 3600 * 1000;
@@ -17,6 +18,7 @@ type Store = {
   exportJson: () => string;
   reset: () => void; // takes a backup first
   saveExam: (e: ExamResult) => void;
+  setRoutine: (r: Routine) => void;
   backups: () => Promise<Backup[]>;
   restore: (id: number) => Promise<boolean>; // takes a backup of the current state first
 };
@@ -46,6 +48,14 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (loaded && progress.mission?.day !== dayKey(Date.now())) setProgress((p) => ({ ...p, mission: pickMission(p) }));
   }, [loaded, progress.mission?.day]);
+
+  // Напоминания перестраиваются после занятий и смены распорядка (через 5 с, чтобы не дёргать на каждом ответе).
+  const remindTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!loaded || !progress.routine) return;
+    if (remindTimer.current) clearTimeout(remindTimer.current);
+    remindTimer.current = setTimeout(() => scheduleReminders(progress.routine, progress).catch(() => {}), 5000);
+  }, [loaded, progress]);
 
   // Автосохранение: каждое изменение записывается через 300 мс, кнопки «Сохранить» нет.
   useEffect(() => {
@@ -89,6 +99,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   const saveExam = useCallback((e: ExamResult) => setProgress((p) => ({ ...p, exams: [...(p.exams ?? []), e].slice(-50), updatedAt: Date.now() })), []);
 
+  const setRoutine = useCallback((r: Routine) => setProgress((p) => ({ ...p, routine: r, updatedAt: Date.now() })), []);
+
   const backups = useCallback(() => listBackups(), []);
   const restore = useCallback(async (id: number) => {
     const p = await readBackup(id);
@@ -99,8 +111,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, backups, restore }),
-    [progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, backups, restore],
+    () => ({ progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, setRoutine, backups, restore }),
+    [progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, setRoutine, backups, restore],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

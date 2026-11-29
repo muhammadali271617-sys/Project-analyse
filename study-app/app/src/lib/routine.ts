@@ -1,0 +1,94 @@
+// Personal study rhythm from the onboarding answers, and the reminders built from it.
+// Reminders are scheduled locally for the next 7 days and rebuilt on every app open and after studying,
+// so they adapt: no reminder right after a session, no evening mission once it is done.
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+
+import { topicById } from './engine';
+import { dayKey, missionDone, weakTopics, type Progress } from './progress';
+
+export type Routine = {
+  wake: number; // hour
+  commute: number; // minutes one way, 0 = none
+  workFrom: number;
+  workTo: number;
+  dinner: number;
+  screen: number; // hour when YouTube / social media usually starts
+  audio: 'commute' | 'evening' | 'both' | 'none';
+  weekends: boolean; // remind on Saturday and Sunday
+  every: number; // hours between work-time quizzes
+  sleep: number; // quiet after this hour
+  enabled: boolean;
+};
+
+export const DEFAULT_ROUTINE: Routine = {
+  wake: 7, commute: 40, workFrom: 9, workTo: 18, dinner: 19, screen: 20, audio: 'commute', weekends: true, every: 2, sleep: 23, enabled: true,
+};
+
+type Slot = { h: number; m: number; title: string; body: string; url: string; kind: 'quick' | 'mission' | 'audio' };
+
+/** The day plan: commute (audio / short quiz), quizzes through free work time, the evening mission after dinner. */
+export function daySlots(r: Routine, p: Progress): Slot[] {
+  const weak = weakTopics(p, 1)[0]?.t;
+  const mission = p.mission ? topicById(p.mission.tid) : undefined;
+  const out: Slot[] = [];
+  if (r.commute > 0 && r.audio !== 'evening' && r.audio !== 'none')
+    out.push({ h: r.wake + 1, m: 0, kind: 'audio', title: 'Дорога на работу', body: 'Включите короткий урок или 5 вопросов в дороге.', url: '/practice?mode=quick' });
+  for (let h = r.workFrom + 1; h < r.workTo; h += Math.max(1, r.every))
+    out.push({
+      h, m: 0, kind: 'quick', title: 'Quick Quiz · 3 минуты',
+      body: weak ? `Есть 3 свободные минуты? 5 вопросов, начнём с темы ${weak.en}.` : 'Есть 3 свободные минуты? Ответьте на 5 вопросов.',
+      url: '/practice?mode=quick',
+    });
+  const eve = Math.max(r.dinner + 1, Math.min(r.screen, r.sleep - 1));
+  out.push({
+    h: eve, m: 30, kind: 'mission', title: 'Вечерний вызов',
+    body: mission ? `Сегодняшняя миссия: 10 вопросов по теме ${mission.en}.` : 'Ваша миссия на сегодня ждёт.',
+    url: '/practice?mode=mission',
+  });
+  return out.filter((s) => s.h < r.sleep && s.h >= r.wake);
+}
+
+const MIN = 60_000;
+
+/** Rebuilds the next 7 days of reminders. Safe to call often. */
+export async function scheduleReminders(r: Routine | undefined, p: Progress, now = Date.now()) {
+  if (Platform.OS === 'web') return;
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  if (!r?.enabled) return;
+  const lastActive = Math.max(0, ...Object.values(p.ans).map((a) => a.last));
+  const missionComplete = !!p.mission && p.mission.day === dayKey(now) && missionDone(p, p.mission) >= p.mission.target;
+  const slots = daySlots(r, p);
+  let n = 0;
+  for (let d = 0; d < 7 && n < 60; d++) {
+    const day = new Date(now);
+    day.setDate(day.getDate() + d);
+    const dow = day.getDay();
+    if (!r.weekends && (dow === 0 || dow === 6)) continue;
+    for (const s of slots) {
+      const at = new Date(day);
+      at.setHours(s.h, s.m, 0, 0);
+      const t = at.getTime();
+      if (t <= now + MIN) continue;
+      if (t - lastActive < 45 * MIN) continue; // just studied: do not nag
+      if (d === 0 && s.kind === 'mission' && missionComplete) continue;
+      await Notifications.scheduleNotificationAsync({
+        content: { title: s.title, body: s.body, data: { url: s.url } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: 'study' },
+      });
+      n++;
+    }
+  }
+}
+
+export async function setupNotifications(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+  });
+  if (Platform.OS === 'android')
+    await Notifications.setNotificationChannelAsync('study', { name: 'Учёба', importance: Notifications.AndroidImportance.HIGH });
+  const cur = await Notifications.getPermissionsAsync();
+  if (cur.granted) return true;
+  return (await Notifications.requestPermissionsAsync()).granted;
+}

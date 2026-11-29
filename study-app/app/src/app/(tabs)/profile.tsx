@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -62,6 +63,12 @@ export default function ProfileScreen() {
             </View>
           );
         })}
+      </Card>
+
+      <Card>
+        <H2>Распорядок и напоминания</H2>
+        <Body muted>{progress.routine ? (progress.routine.enabled ? 'Напоминания включены и подстраиваются под ваш день.' : 'Напоминания выключены.') : 'Распорядок ещё не настроен.'}</Body>
+        <Button kind="secondary" title="Изменить" onPress={() => router.push('/routine')} />
       </Card>
 
       <Card>
