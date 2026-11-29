@@ -13,3 +13,5 @@ export * from './core.js';
 export * from './reference.js';
 export * from './diversity.js';
 export * from './exam.js';
+export * from './cards.js';
+export * from './mini.js';
