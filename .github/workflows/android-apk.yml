@@ -1,0 +1,54 @@
+# Builds an installable Android APK of the study app on every push to the app and publishes it as a
+# GitHub release. Free: runs on GitHub's runners, no Expo account or Google Play needed.
+# Signed with the standard React Native debug key, so each new APK installs over the previous one.
+name: Android APK
+
+on:
+  push:
+    paths: ['study-app/**', '.github/workflows/android-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: study-app/app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: study-app/app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+        working-directory: study-app/packages/engine
+      - run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+      - name: Build release APK (phones only: arm64 and armv7, keeps the file small)
+        working-directory: study-app/app/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk ../../fa-trainer.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: FA Тренажёр (сборка ${{ github.run_number }})
+          body: Установите fa-trainer.apk на Android. Новая сборка ставится поверх старой, прогресс сохраняется.
+          files: fa-trainer.apk
+          make_latest: true
