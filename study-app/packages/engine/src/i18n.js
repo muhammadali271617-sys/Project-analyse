@@ -9,6 +9,8 @@ import EN_Q1 from './content/i18n/en/questions_l1.js';
 import { CARDS } from './cards.js';
 import UZ_T1 from './content/i18n/uz/theory_1.js';
 import EN_T1 from './content/i18n/en/theory_1.js';
+import UZ_T2 from './content/i18n/uz/theory_2.js';
+import EN_T2 from './content/i18n/en/theory_2.js';
 
 const LANGS = ['ru', 'uz', 'en'];
 const TR = { uz: UZ, en: EN };
@@ -33,7 +35,7 @@ const CARD_UI = { uz: { term: 'Inglizcha qanday: ', formula: 'Formula: ' }, en: 
 // English topic names already live in the engine.
 for (const t of TOPICS) EN.topics[t.id] = Object.assign({ name: t.en }, EN.topics[t.id]);
 // theory and hints, merged per topic
-for (const [lang, packs] of [['uz', [UZ_T1]], ['en', [EN_T1]]]) for (const pack of packs) for (const [tid, v] of Object.entries(pack)) TR[lang].topics[tid] = Object.assign({}, TR[lang].topics[tid], v);
+for (const [lang, packs] of [['uz', [UZ_T1, UZ_T2]], ['en', [EN_T1, EN_T2]]]) for (const pack of packs) for (const [tid, v] of Object.entries(pack)) TR[lang].topics[tid] = Object.assign({}, TR[lang].topics[tid], v);
 
 function localize(kind, id, lang, fallback) {
   if (lang === 'ru' || !TR[lang]) return fallback;
