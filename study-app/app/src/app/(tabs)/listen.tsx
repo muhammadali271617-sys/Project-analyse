@@ -7,7 +7,7 @@ import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui'
 import { useTheme } from '@/hooks/use-theme';
 import { MODES, RATES, AUDIO_BASE, type AudioMode } from '@/lib/audio-common';
 import { deleteDownloads, downloadedBytes, isDownloaded } from '@/lib/audio-files';
-import { AREAS, TOPICS, topicById } from '@/lib/engine';
+import { topicById } from '@/lib/engine';
 import { useTopics } from '@/lib/use-topics';
 import { usePlayer } from '@/lib/player';
 
@@ -84,7 +84,7 @@ export default function ListenScreen() {
           <Text style={styles.icon}>{t.icon}</Text>
           <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
             <Text style={{ color: c.text, fontWeight: '600' }}>{t.name}</Text>
-            <Text style={{ color: c.textSecondary, fontSize: 12 }}>{AREAS[t.area]}</Text>
+            <Text style={{ color: c.textSecondary, fontSize: 12 }}>{L10.areas[t.area]}</Text>
             <View style={styles.modes}>
               {MODES.map((m) => {
                 const on = p.track?.tid === t.id && p.track.mode === m.id;

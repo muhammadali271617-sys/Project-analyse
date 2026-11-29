@@ -1,17 +1,18 @@
 // One question: options or number input, "уверен / не уверен", checking and the explanation.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { RichText } from '@/components/rich-text';
 import { Body, Button, Card, Label } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
-import { ansText, scoreQ, type Question } from '@/lib/engine';
+import { ansText, localizeQ, scoreQ, type Question } from '@/lib/engine';
+import { useI18n } from '@/lib/i18n';
 import { useTopics } from '@/lib/use-topics';
 
 type PartResp = number | number[] | string | undefined;
 
 export function QuestionView({
-  q,
+  q: q0,
   onAnswered,
   onNext,
   exam = false,
@@ -23,6 +24,8 @@ export function QuestionView({
   exam?: boolean;
 }) {
   const c = useTheme();
+  const { lang } = useI18n();
+  const q = useMemo(() => localizeQ(q0, lang), [q0, lang]);
   const parts = q.k === 'multi' ? q.parts! : [q];
   const [resp, setResp] = useState<PartResp[]>(() => parts.map(() => undefined));
   const [sure, setSure] = useState<boolean | undefined>(undefined);

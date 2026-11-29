@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { RichText } from '@/components/rich-text';
 import { Bar, Body, Button, Card, H1, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
-import { AREAS, LEVELS, TOPICS } from '@/lib/engine';
+import { LEVELS } from '@/lib/engine';
 import { useTopics } from '@/lib/use-topics';
 import { topicStats } from '@/lib/progress';
 import { useProgress } from '@/lib/progress-store';
@@ -16,7 +16,7 @@ export default function TopicsScreen() {
   const { progress } = useProgress();
   const [open, setOpen] = useState<string | null>(null);
   const [theory, setTheory] = useState<string | null>(null);
-  const areas = Object.keys(AREAS).filter((a) => L10.topics.some((t) => t.area === a));
+  const areas = Object.keys(L10.areas).filter((a) => L10.topics.some((t) => t.area === a));
 
   return (
     <Screen>
@@ -25,7 +25,7 @@ export default function TopicsScreen() {
       {areas.map((a) => (
         <View key={a} style={{ gap: 8 }}>
           <Label>
-            {a}. {AREAS[a]}
+            {a}. {L10.areas[a]}
           </Label>
           {L10.topics.filter((t) => t.area === a).map((t) => {
             const s = topicStats(progress, t.id);
