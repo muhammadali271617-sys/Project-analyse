@@ -10,6 +10,7 @@ import { dayStreak, predictedScore, topicStats, unseenCount } from '@/lib/progre
 import { LANGS, useI18n } from '@/lib/i18n';
 import { useProgress } from '@/lib/progress-store';
 import { useSync } from '@/lib/sync';
+import { THEME_MODES, useThemeMode } from '@/lib/theme-mode';
 import type { Backup } from '@/lib/storage';
 
 export default function ProfileScreen() {
@@ -21,6 +22,7 @@ export default function ProfileScreen() {
   const [armed, setArmed] = useState(false);
   const { lang, setLang, t } = useI18n();
   const sync = useSync();
+  const theme = useThemeMode();
   const [list, setList] = useState<Backup[]>([]);
   useEffect(() => {
     backups().then(setList).catch(() => {});
@@ -71,6 +73,18 @@ export default function ProfileScreen() {
         <H2>Распорядок и напоминания</H2>
         <Body muted>{progress.routine ? (progress.routine.enabled ? 'Напоминания включены и подстраиваются под ваш день.' : 'Напоминания выключены.') : 'Распорядок ещё не настроен.'}</Body>
         <Button kind="secondary" title="Изменить" onPress={() => router.push('/routine')} />
+      </Card>
+
+      <Card>
+        <H2>Оформление</H2>
+        <View style={[styles.row, { flexWrap: 'wrap' }]}>
+          {THEME_MODES.map((m) => (
+            <View key={m.id} style={{ flexBasis: '47%', flexGrow: 1 }}>
+              <Button kind={theme.mode === m.id ? 'primary' : 'secondary'} title={m.name} onPress={() => theme.setMode(m.id)} />
+            </View>
+          ))}
+        </View>
+        <Body muted>«Авто» включает ночную тему с 19:00 до 07:00.</Body>
       </Card>
 
       <Card>

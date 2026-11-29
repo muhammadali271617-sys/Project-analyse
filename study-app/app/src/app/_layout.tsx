@@ -1,10 +1,11 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
 
 import { NotificationRouter } from '@/components/notification-router';
 import { LangProvider } from '@/lib/i18n';
+import { ThemeModeProvider, useAppScheme } from '@/lib/theme-mode';
 import { PlayerProvider } from '@/lib/player';
 import { SyncProvider } from '@/lib/sync';
 import { ProgressProvider } from '@/lib/progress-store';
@@ -12,7 +13,15 @@ import { ProgressProvider } from '@/lib/progress-store';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  return (
+    <ThemeModeProvider>
+      <Root />
+    </ThemeModeProvider>
+  );
+}
+
+function Root() {
+  const colorScheme = useAppScheme();
   useEffect(() => {
     SplashScreen.hideAsync();
   }, []);
@@ -32,6 +41,7 @@ export default function RootLayout() {
           <Stack.Screen name="reference" options={{ presentation: 'card' }} />
         </Stack>
         <NotificationRouter />
+        <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
       </PlayerProvider>
       </SyncProvider>
       </ProgressProvider>

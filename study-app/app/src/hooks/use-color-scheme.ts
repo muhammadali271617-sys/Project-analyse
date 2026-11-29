@@ -1,1 +1,1 @@
-export { useColorScheme } from 'react-native';
+export { useAppScheme as useColorScheme } from '@/lib/theme-mode';
