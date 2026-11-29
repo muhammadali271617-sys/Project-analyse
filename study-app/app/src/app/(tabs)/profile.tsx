@@ -1,0 +1,132 @@
+import { useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
+import { useTheme } from '@/hooks/use-theme';
+import { TOPICS } from '@/lib/engine';
+import { plural } from '@/lib/format';
+import { dayStreak, predictedScore, topicStats, unseenCount } from '@/lib/progress';
+import { useProgress } from '@/lib/progress-store';
+
+export default function ProfileScreen() {
+  const c = useTheme();
+  const { progress, saveState, exportJson, importJson, reset } = useProgress();
+  const [mode, setMode] = useState<'none' | 'export' | 'import'>('none');
+  const [paste, setPaste] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [armed, setArmed] = useState(false);
+
+  const answered = Object.keys(progress.ans).length;
+  const attempts = Object.values(progress.ans).reduce((s, r) => s + r.n, 0);
+  const correct = Object.values(progress.ans).reduce((s, r) => s + r.ok, 0);
+  const score = predictedScore(progress);
+  const streak = dayStreak(progress);
+
+  return (
+    <Screen>
+      <H1>Прогресс</H1>
+      <Text style={{ color: saveState === 'error' ? c.bad : c.textSecondary }}>
+        {saveState === 'saved' ? 'Всё сохранено на этом устройстве' : saveState === 'saving' ? 'Сохраняю…' : 'Не удалось сохранить. Проверьте память устройства.'}
+      </Text>
+
+      <Card>
+        <View style={styles.grid}>
+          <Fig label="Прогноз балла" value={score === null ? '—' : `${score}%`} />
+          <Fig label="Точность" value={attempts ? `${Math.round((correct / attempts) * 100)}%` : '—'} />
+          <Fig label="Вопросов" value={String(answered)} />
+          <Fig label="Серия" value={`${streak} ${plural(streak, 'день', 'дня', 'дней')}`} />
+        </View>
+        <Body muted>Новых вопросов в базе осталось: {unseenCount(progress)}.</Body>
+      </Card>
+
+      <Card>
+        <H2>Готовность по темам</H2>
+        {TOPICS.map((t) => {
+          const s = topicStats(progress, t.id);
+          return (
+            <View key={t.id} style={styles.topic}>
+              <Text style={{ color: c.text, flex: 1, minWidth: 0 }} numberOfLines={1}>
+                {t.icon} {t.name}
+              </Text>
+              <View style={{ width: 90 }}>
+                <Bar value={s.readiness} />
+              </View>
+              <Text style={{ color: c.textSecondary, width: 40, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{s.readiness}%</Text>
+            </View>
+          );
+        })}
+      </Card>
+
+      <Card>
+        <H2>Синхронизация</H2>
+        <Body muted>
+          Сейчас прогресс хранится только на этом устройстве. Вход через Google, почту или Telegram и общий прогресс с ноутбуком появятся на
+          этапе 3. До этого прогресс можно перенести вручную.
+        </Body>
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <Button kind="secondary" title="Выгрузить" onPress={() => setMode(mode === 'export' ? 'none' : 'export')} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button kind="secondary" title="Загрузить" onPress={() => setMode(mode === 'import' ? 'none' : 'import')} />
+          </View>
+        </View>
+        {mode === 'export' && (
+          <>
+            <Label>Скопируйте текст и вставьте на другом устройстве</Label>
+            <TextInput value={exportJson()} multiline editable={false} selectTextOnFocus style={[styles.box, { color: c.text, borderColor: c.line }]} />
+          </>
+        )}
+        {mode === 'import' && (
+          <>
+            <Label>Вставьте выгруженный прогресс</Label>
+            <TextInput value={paste} onChangeText={setPaste} multiline placeholder="{ ... }" placeholderTextColor={c.textSecondary} style={[styles.box, { color: c.text, borderColor: c.line }]} />
+            <Button
+              title="Загрузить прогресс"
+              disabled={!paste.trim()}
+              onPress={() => {
+                const err = importJson(paste);
+                setMsg(err ?? 'Прогресс загружен.');
+                if (!err) setPaste('');
+              }}
+            />
+          </>
+        )}
+        {!!msg && <Body>{msg}</Body>}
+      </Card>
+
+      <Card>
+        <H2>Сбросить прогресс</H2>
+        <Body muted>Удалит все ответы и очки на этом устройстве.</Body>
+        <Button
+          kind="secondary"
+          title={armed ? 'Нажмите ещё раз, чтобы удалить' : 'Сбросить'}
+          onPress={() => {
+            if (!armed) return setArmed(true);
+            reset();
+            setArmed(false);
+            setMsg('Прогресс сброшен.');
+          }}
+        />
+      </Card>
+    </Screen>
+  );
+}
+
+function Fig({ label, value }: { label: string; value: string }) {
+  const c = useTheme();
+  return (
+    <View style={styles.fig}>
+      <Label>{label}</Label>
+      <Text style={{ color: c.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{value}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  fig: { flexGrow: 1, flexBasis: 120, gap: 2 },
+  topic: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
+  row: { flexDirection: 'row', gap: 10 },
+  box: { minHeight: 110, borderWidth: 1, borderRadius: 12, padding: 10, fontSize: 12, fontFamily: 'monospace', textAlignVertical: 'top' },
+});

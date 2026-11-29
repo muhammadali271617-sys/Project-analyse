@@ -1,0 +1,181 @@
+// Progress model, spaced repetition and session building. Pure functions: no React, no storage.
+import { getQ, poolSize, TOPICS, type Question } from './engine';
+
+export type AnswerRecord = {
+  n: number; // attempts
+  ok: number; // correct attempts
+  lastOk: boolean;
+  last: number; // ms timestamp of last attempt
+  due: number; // ms timestamp when it should come back
+  streak: number; // correct in a row, counted once per day
+  fixed: boolean; // mistake considered learned
+  sure?: boolean; // learner said "уверен" before the last answer
+};
+
+export type Progress = {
+  v: 1;
+  ans: Record<string, AnswerRecord>;
+  xp: number;
+  days: Record<string, number>; // YYYY-MM-DD -> answers that day
+  examDate?: string;
+  updatedAt: number;
+};
+
+export const emptyProgress = (): Progress => ({ v: 1, ans: {}, xp: 0, days: {}, updatedAt: 0 });
+
+const DAY = 24 * 3600 * 1000;
+// Интервалы повторения в днях после 1, 2, 3, 4, 5+ верных ответов подряд (в разные дни).
+const INTERVALS = [1, 3, 7, 16, 35];
+
+export const dayKey = (t: number) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** Records one answer and schedules the next repetition. Returns a new Progress. */
+export function recordAnswer(p: Progress, q: Question, ok: boolean, sure: boolean | undefined, now = Date.now()): Progress {
+  const prev = p.ans[q.id];
+  const sameDay = prev ? dayKey(prev.last) === dayKey(now) : false;
+  let streak = prev?.streak ?? 0;
+  // A lucky guess does not count as knowing it: correct but "не уверен" keeps the item in rotation.
+  const counted = ok && sure !== false;
+  if (!ok) streak = 0;
+  else if (counted && !sameDay) streak += 1;
+  const wasMistake = prev ? prev.n > prev.ok || !prev.lastOk || prev.sure === false : !counted;
+  const due = ok ? now + INTERVALS[Math.min(Math.max(streak, 1), INTERVALS.length) - 1] * DAY : now + 10 * 60 * 1000;
+  // Ошибка считается исправленной после 2 верных уверенных ответов в разные дни.
+  const fixed = wasMistake ? streak >= 2 : ok;
+  const rec: AnswerRecord = {
+    n: (prev?.n ?? 0) + 1,
+    ok: (prev?.ok ?? 0) + (ok ? 1 : 0),
+    lastOk: ok,
+    last: now,
+    due,
+    streak,
+    fixed,
+    sure,
+  };
+  const k = dayKey(now);
+  return {
+    ...p,
+    ans: { ...p.ans, [q.id]: rec },
+    xp: p.xp + (ok ? (q.L >= 3 ? 15 : 10) : 2),
+    days: { ...p.days, [k]: (p.days[k] ?? 0) + 1 },
+    updatedAt: now,
+  };
+}
+
+export type TopicStats = { att: number; ok: number; seen: number; total: number; mistakes: number; readiness: number };
+
+export function topicStats(p: Progress, tid: string): TopicStats {
+  let att = 0, ok = 0, seen = 0, mistakes = 0;
+  for (const [id, r] of Object.entries(p.ans)) {
+    if (!id.startsWith(tid + '|')) continue;
+    att += r.n;
+    ok += r.ok;
+    seen += 1;
+    if (!r.fixed && (r.n > r.ok || !r.lastOk)) mistakes += 1;
+  }
+  const total = [1, 2, 3, 4].reduce((s, L) => s + poolSize(tid, L), 0);
+  // Готовность = точность, сглаженная к 50% при малом числе ответов, и умноженная на долю «уверенного» охвата.
+  const acc = (ok + 1) / (att + 2);
+  const coverage = Math.min(1, seen / 25);
+  const readiness = Math.round(acc * (0.4 + 0.6 * coverage) * 100);
+  return { att, ok, seen, total, mistakes, readiness: att ? readiness : 0 };
+}
+
+/** Expected exam score: readiness of every topic, equally weighted until syllabus weights are added. */
+export function predictedScore(p: Progress): number | null {
+  const s = TOPICS.map((t) => topicStats(p, t.id));
+  if (s.reduce((a, x) => a + x.att, 0) < 30) return null;
+  return Math.round(s.reduce((a, x) => a + x.readiness, 0) / s.length);
+}
+
+export function dayStreak(p: Progress, now = Date.now()): number {
+  let n = 0;
+  for (let t = now; p.days[dayKey(t)]; t -= DAY) n++;
+  if (!n && p.days[dayKey(now - DAY)]) for (let t = now - DAY; p.days[dayKey(t)]; t -= DAY) n++;
+  return n;
+}
+
+export function dueMistakes(p: Progress, now = Date.now()): string[] {
+  return Object.entries(p.ans)
+    .filter(([, r]) => !r.fixed && r.due <= now)
+    .sort((a, b) => a[1].due - b[1].due)
+    .map(([id]) => id);
+}
+
+function levelFor(p: Progress, tid: string): number {
+  const s = topicStats(p, tid);
+  if (s.att < 5) return 1;
+  const acc = s.ok / s.att;
+  return acc < 0.6 ? 1 : acc < 0.8 ? 2 : 3;
+}
+
+function unseen(p: Progress, tid: string, L: number, count: number, salt: number, taken: Set<string>): string[] {
+  const n = poolSize(tid, L);
+  const out: string[] = [];
+  const start = Math.abs(salt) % Math.max(n, 1);
+  for (let k = 0; k < n && out.length < count; k++) {
+    const id = `${tid}|${L}|${(start + k) % n}`;
+    if (!p.ans[id] && !taken.has(id)) out.push(id);
+  }
+  return out;
+}
+
+export function weakTopics(p: Progress, limit = 3) {
+  return TOPICS.map((t) => ({ t, s: topicStats(p, t.id) }))
+    .filter((x) => x.s.att >= 5)
+    .sort((a, b) => a.s.readiness - b.s.readiness)
+    .slice(0, limit);
+}
+
+/** Режим «Сегодня»: повтор ошибок, слабая тема и новые вопросы вперемешку, около 15–20 минут. */
+export function buildToday(p: Progress, now = Date.now()): string[] {
+  const taken = new Set<string>();
+  const add = (ids: string[]) => ids.forEach((id) => taken.add(id));
+  add(dueMistakes(p, now).slice(0, 6));
+  const weak = weakTopics(p, 1)[0]?.t.id;
+  if (weak) add(unseen(p, weak, levelFor(p, weak), 5, now, taken));
+  const seed = Math.floor(now / 60000);
+  for (let k = 0; taken.size < 18 && k < TOPICS.length * 2; k++) {
+    const t = TOPICS[(seed * 7 + k * 11) % TOPICS.length].id;
+    add(unseen(p, t, levelFor(p, t), 1, seed + k, taken));
+  }
+  return interleave([...taken]);
+}
+
+export function buildTopic(p: Progress, tid: string, L: number, count = 10, now = Date.now()): string[] {
+  const ids = unseen(p, tid, L, count, Math.floor(now / 60000), new Set());
+  if (ids.length >= count) return ids;
+  // Пул исчерпан: добираем давно не виденные, начиная с ошибок.
+  const old = Object.entries(p.ans)
+    .filter(([id]) => id.startsWith(`${tid}|${L}|`))
+    .sort((a, b) => Number(a[1].lastOk) - Number(b[1].lastOk) || a[1].last - b[1].last)
+    .map(([id]) => id);
+  return [...ids, ...old].slice(0, count);
+}
+
+/** How many hand-written + generated questions the learner has not seen yet, across all pools. */
+export function unseenCount(p: Progress): number {
+  let total = 0;
+  for (const t of TOPICS) for (const L of [1, 2, 3, 4]) total += poolSize(t.id, L);
+  return total - Object.keys(p.ans).length;
+}
+
+// Spread topics so two questions of the same topic rarely follow each other.
+function interleave(ids: string[]): string[] {
+  const byTopic = new Map<string, string[]>();
+  ids.forEach((id) => {
+    const t = id.split('|')[0];
+    byTopic.set(t, [...(byTopic.get(t) ?? []), id]);
+  });
+  const out: string[] = [];
+  while (out.length < ids.length) for (const list of byTopic.values()) if (list.length) out.push(list.shift()!);
+  return out;
+}
+
+export const questionFromId = (id: string): Question => {
+  const [tid, L, i] = id.split('|');
+  return getQ(tid, Number(L), Number(i));
+};
