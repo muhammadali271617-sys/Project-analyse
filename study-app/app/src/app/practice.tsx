@@ -7,12 +7,13 @@ import { Bar, Body, Button, Card, H1, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { topicById } from '@/lib/engine';
 import { useI18n } from '@/lib/i18n';
+import { packIds } from '@/lib/packs';
 import { buildToday, buildTopic, dueMistakes, levelFor, missionDone, questionFromId, topicStats } from '@/lib/progress';
 import { useProgress } from '@/lib/progress-store';
 
 export default function PracticeScreen() {
   const c = useTheme();
-  const params = useLocalSearchParams<{ mode?: string; tid?: string; L?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; tid?: string; L?: string; pack?: string }>();
   const { progress, answer, loaded } = useProgress();
   const [pos, setPos] = useState(0);
   const [right, setRight] = useState(0);
@@ -29,6 +30,11 @@ export default function PracticeScreen() {
       return buildTopic(progress, m.tid, levelFor(progress, m.tid), Math.max(m.target - missionDone(progress, m), 5));
     }
     if (params.mode === 'replay') return dueMistakes(progress).slice(0, 15);
+    if (params.mode === 'pack' && params.pack) {
+      const all = packIds(params.pack);
+      const fresh = all.filter((id) => !progress.ans[id]);
+      return (fresh.length ? fresh : all).slice(0, 15);
+    }
     if (params.mode === 'topic' && params.tid) start.current = topicStats(progress, params.tid).readiness;
     const today = buildToday(progress);
     return params.mode === 'quick' ? today.slice(0, 5) : today;
@@ -41,7 +47,9 @@ export default function PracticeScreen() {
       ? topicById(focusTid ?? '')?.name ?? 'Тема'
       : params.mode === 'quick'
         ? t('quick.title')
-        : params.mode === 'replay'
+        : params.mode === 'pack'
+          ? 'Пакет вопросов'
+          : params.mode === 'replay'
           ? t('replay.title')
           : t('session.title');
   const done = ids.length > 0 && pos >= ids.length;

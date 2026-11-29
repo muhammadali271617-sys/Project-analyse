@@ -73,3 +73,12 @@ export async function markSynced(ids: number[]): Promise<void> {
   if (!ids.length) return;
   await (await db()).runAsync(`UPDATE attempts SET sync = 'synced' WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids);
 }
+
+export async function getKV(k: string): Promise<string | null> {
+  const row = await (await db()).getFirstAsync<{ v: string }>('SELECT v FROM kv WHERE k = ?', k);
+  return row?.v ?? null;
+}
+
+export async function setKV(k: string, v: string): Promise<void> {
+  await (await db()).runAsync('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', k, v);
+}

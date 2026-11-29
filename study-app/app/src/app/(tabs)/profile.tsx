@@ -6,10 +6,13 @@ import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui'
 import { useTheme } from '@/hooks/use-theme';
 import { TOPICS } from '@/lib/engine';
 import { plural } from '@/lib/format';
-import { dayStreak, predictedScore, topicStats, unseenCount } from '@/lib/progress';
+import { dayStreak, predictedScore, stats, topicStats, unseenCount } from '@/lib/progress';
 import { LANGS, useI18n } from '@/lib/i18n';
 import { useProgress } from '@/lib/progress-store';
 import { useSync } from '@/lib/sync';
+import { BANK_NAMES } from '@/lib/packs';
+import { usePacks } from '@/lib/packs-store';
+import * as DocumentPicker from 'expo-document-picker';
 import { THEME_MODES, useThemeMode } from '@/lib/theme-mode';
 import type { Backup } from '@/lib/storage';
 
@@ -23,6 +26,8 @@ export default function ProfileScreen() {
   const { lang, setLang, t } = useI18n();
   const sync = useSync();
   const theme = useThemeMode();
+  const { packs, install, remove } = usePacks();
+  const st = stats(progress);
   const [list, setList] = useState<Backup[]>([]);
   useEffect(() => {
     backups().then(setList).catch(() => {});
@@ -52,6 +57,31 @@ export default function ProfileScreen() {
       </Card>
 
       <Card>
+        <H2>Последние 14 дней</H2>
+        <View style={styles.chart}>
+          {st.daily.map((d) => {
+            const max = Math.max(10, ...st.daily.map((x) => x.n));
+            return (
+              <View key={d.day} style={styles.col} accessibilityLabel={`${d.day}: ${d.n}`}>
+                <View style={{ height: Math.max(2, (d.n / max) * 70), backgroundColor: d.n ? c.accent : c.line, borderRadius: 3 }} />
+              </View>
+            );
+          })}
+        </View>
+        <Body muted>
+          На этой неделе занимались {st.daysThisWeek} из 7 дней.
+          {st.accThisWeek !== null ? ` Точность ${st.accThisWeek}%` : ''}
+          {st.accThisWeek !== null && st.accLastWeek !== null ? ` (неделю назад ${st.accLastWeek}%).` : st.accThisWeek !== null ? '.' : ''}
+          {` Исправлено ошибок: ${st.fixedMistakes}, ещё на повторе: ${st.openMistakes}.`}
+        </Body>
+        {!!progress.exams?.length && (
+          <Body muted>
+            Пробные экзамены: {progress.exams.slice(-5).map((e) => `${e.pct}%`).join(' → ')}
+          </Body>
+        )}
+      </Card>
+
+      <Card>
         <H2>Готовность по темам</H2>
         {TOPICS.map((t) => {
           const s = topicStats(progress, t.id);
@@ -73,6 +103,30 @@ export default function ProfileScreen() {
         <H2>Распорядок и напоминания</H2>
         <Body muted>{progress.routine ? (progress.routine.enabled ? 'Напоминания включены и подстраиваются под ваш день.' : 'Напоминания выключены.') : 'Распорядок ещё не настроен.'}</Body>
         <Button kind="secondary" title="Изменить" onPress={() => router.push('/routine')} />
+      </Card>
+
+      <Card>
+        <H2>Пакеты вопросов</H2>
+        <Body muted>Новые базы вопросов, например от Claude, в формате JSON. Они идут в отдельные банки и не меняют основную базу и пробный экзамен.</Body>
+        {packs.map((p) => (
+          <View key={p.id} style={styles.topic}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: c.text, fontWeight: '600' }} numberOfLines={1}>{p.name}</Text>
+              <Text style={{ color: c.textSecondary, fontSize: 12 }}>{BANK_NAMES[p.bank]} · {p.questions.length} вопросов</Text>
+            </View>
+            <Button kind="secondary" title="Решать" onPress={() => router.push(`/practice?mode=pack&pack=${p.id}`)} />
+            <Button kind="secondary" title="Удалить" onPress={() => remove(p.id)} />
+          </View>
+        ))}
+        <Button
+          title="Загрузить пакет из файла"
+          onPress={async () => {
+            const r = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true });
+            if (r.canceled || !r.assets?.[0]) return;
+            const text = await (await fetch(r.assets[0].uri)).text();
+            setMsg(await install(text));
+          }}
+        />
       </Card>
 
       <Card>
@@ -132,6 +186,11 @@ export default function ProfileScreen() {
               title="Загрузить прогресс"
               disabled={!paste.trim()}
               onPress={() => {
+                if (/"format"\s*:\s*"fa-pack"/.test(paste)) {
+                  install(paste).then(setMsg);
+                  setPaste('');
+                  return;
+                }
                 const err = importJson(paste);
                 setMsg(err ?? 'Прогресс загружен.');
                 if (!err) setPaste('');
@@ -194,6 +253,8 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   fig: { flexGrow: 1, flexBasis: 120, gap: 2 },
   topic: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
+  chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 74 },
+  col: { flex: 1, justifyContent: 'flex-end' },
   row: { flexDirection: 'row', gap: 10 },
   box: { minHeight: 110, borderWidth: 1, borderRadius: 12, padding: 10, fontSize: 12, fontFamily: 'monospace', textAlignVertical: 'top' },
 });

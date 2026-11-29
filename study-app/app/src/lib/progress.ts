@@ -1,5 +1,6 @@
 // Progress model, spaced repetition and session building. Pure functions: no React, no storage.
 import { getQ, poolSize, TOPICS, type Question } from './engine';
+import { isPackId, packQuestion } from './packs';
 
 export type AnswerRecord = {
   n: number; // attempts
@@ -79,7 +80,7 @@ export type TopicStats = { att: number; ok: number; seen: number; total: number;
 export function topicStats(p: Progress, tid: string): TopicStats {
   let att = 0, ok = 0, seen = 0, mistakes = 0;
   for (const [id, r] of Object.entries(p.ans)) {
-    if (!id.startsWith(tid + '|')) continue;
+    if (!id.startsWith(tid + '|') || isPackId(id)) continue; // readiness counts the official bank only
     att += r.n;
     ok += r.ok;
     seen += 1;
@@ -116,16 +117,56 @@ function topicScore(p: Progress): number | null {
   return Math.round(s.reduce((a, x) => a + x.readiness, 0) / s.length);
 }
 
+/**
+ * Days in a row with at least one answer. One missed day per 7 is forgiven ("заморозка"),
+ * so a single busy day does not wipe out a long streak. Today not studied yet does not break it.
+ */
 export function dayStreak(p: Progress, now = Date.now()): number {
   let n = 0;
-  for (let t = now; p.days[dayKey(t)]; t -= DAY) n++;
-  if (!n && p.days[dayKey(now - DAY)]) for (let t = now - DAY; p.days[dayKey(t)]; t -= DAY) n++;
+  let freezes = 0;
+  let t = p.days[dayKey(now)] ? now : now - DAY;
+  for (let k = 0; k < 3650; k++, t -= DAY) {
+    if (p.days[dayKey(t)]) n++;
+    else if (n >= 3 && freezes < Math.max(1, Math.floor(n / 7)) && p.days[dayKey(t - DAY)]) freezes++;
+    else break;
+  }
   return n;
+}
+
+export type Stats = {
+  daily: { day: string; n: number }[]; // last 14 days, oldest first
+  daysThisWeek: number;
+  accThisWeek: number | null;
+  accLastWeek: number | null;
+  fixedMistakes: number;
+  openMistakes: number;
+};
+
+/** The success measures from the plan: study days, answers, accuracy trend, fixed weak spots. */
+export function stats(p: Progress, now = Date.now()): Stats {
+  const daily = Array.from({ length: 14 }, (_, k) => {
+    const day = dayKey(now - (13 - k) * DAY);
+    return { day, n: p.days[day] ?? 0 };
+  });
+  const daysThisWeek = daily.slice(7).filter((d) => d.n > 0).length;
+  const acc = (from: number, to: number) => {
+    const rs = Object.values(p.ans).filter((r) => r.last >= from && r.last < to);
+    return rs.length >= 5 ? Math.round((rs.filter((r) => r.lastOk).length / rs.length) * 100) : null;
+  };
+  const rs = Object.values(p.ans);
+  return {
+    daily,
+    daysThisWeek,
+    accThisWeek: acc(now - 7 * DAY, now + 1),
+    accLastWeek: acc(now - 14 * DAY, now - 7 * DAY),
+    fixedMistakes: rs.filter((r) => r.fixed && r.n > r.ok).length,
+    openMistakes: rs.filter((r) => !r.fixed && (r.n > r.ok || !r.lastOk)).length,
+  };
 }
 
 export function dueMistakes(p: Progress, now = Date.now()): string[] {
   return Object.entries(p.ans)
-    .filter(([, r]) => !r.fixed && r.due <= now)
+    .filter(([id, r]) => !r.fixed && r.due <= now && (!isPackId(id) || !!packQuestion(id)))
     .sort((a, b) => a[1].due - b[1].due)
     .map(([id]) => id);
 }
@@ -185,7 +226,7 @@ export function buildTopic(p: Progress, tid: string, L: number, count = 10, now 
 export function unseenCount(p: Progress): number {
   let total = 0;
   for (const t of TOPICS) for (const L of [1, 2, 3, 4]) total += poolSize(t.id, L);
-  return total - Object.keys(p.ans).length;
+  return total - Object.keys(p.ans).filter((id) => !isPackId(id)).length;
 }
 
 // Spread topics so two questions of the same topic rarely follow each other.
@@ -202,6 +243,7 @@ function interleave(ids: string[]): string[] {
 
 export const questionFromId = (id: string): Question => {
   const [tid, L, i] = id.split('|');
+  if (L.startsWith('p:')) return packQuestion(id) ?? getQ(tid, 1, 0); // pack removed: show a placeholder question
   return getQ(tid, Number(L), Number(i));
 };
 

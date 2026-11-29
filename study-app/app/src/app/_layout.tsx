@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { NotificationRouter } from '@/components/notification-router';
 import { LangProvider } from '@/lib/i18n';
 import { ThemeModeProvider, useAppScheme } from '@/lib/theme-mode';
+import { PacksProvider } from '@/lib/packs-store';
 import { PlayerProvider } from '@/lib/player';
 import { SyncProvider } from '@/lib/sync';
 import { ProgressProvider } from '@/lib/progress-store';
@@ -30,6 +31,7 @@ function Root() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <LangProvider>
       <ProgressProvider>
+      <PacksProvider>
       <SyncProvider>
       <PlayerProvider>
         <Stack screenOptions={{ headerShown: false }}>
@@ -44,6 +46,7 @@ function Root() {
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
       </PlayerProvider>
       </SyncProvider>
+      </PacksProvider>
       </ProgressProvider>
       </LangProvider>
     </ThemeProvider>
