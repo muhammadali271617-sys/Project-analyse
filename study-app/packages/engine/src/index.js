@@ -5,6 +5,7 @@ import './content/03_ppe_intangibles_accruals_receivables.js';
 import './content/04_provisions_capital_control_bank.js';
 import './content/05_errors_tb_incomplete_fs.js';
 import './content/06_cashflow_ias10_consolidation_ratios.js';
+import './content/07_expand_tax_rec_incr.js';
 export * from './core.js';
 export * from './reference.js';
 export * from './diversity.js';
