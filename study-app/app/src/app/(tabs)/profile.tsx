@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
@@ -7,10 +7,15 @@ import { TOPICS } from '@/lib/engine';
 import { plural } from '@/lib/format';
 import { dayStreak, predictedScore, topicStats, unseenCount } from '@/lib/progress';
 import { useProgress } from '@/lib/progress-store';
+import type { Backup } from '@/lib/storage';
 
 export default function ProfileScreen() {
   const c = useTheme();
-  const { progress, saveState, exportJson, importJson, reset } = useProgress();
+  const { progress, saveState, exportJson, importJson, reset, backups, restore } = useProgress();
+  const [list, setList] = useState<Backup[]>([]);
+  useEffect(() => {
+    backups().then(setList).catch(() => {});
+  }, [backups, msg]);
   const [mode, setMode] = useState<'none' | 'export' | 'import'>('none');
   const [paste, setPaste] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -60,8 +65,8 @@ export default function ProfileScreen() {
       <Card>
         <H2>Синхронизация</H2>
         <Body muted>
-          Сейчас прогресс хранится только на этом устройстве. Вход через Google, почту или Telegram и общий прогресс с ноутбуком появятся на
-          этапе 3. До этого прогресс можно перенести вручную.
+          Скоро здесь появится вход в аккаунт и общий прогресс телефона и ноутбука. Пока прогресс можно перенести вручную: загруженный
+          прогресс объединяется с текущим, ничего не стирается.
         </Body>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
@@ -95,9 +100,29 @@ export default function ProfileScreen() {
         {!!msg && <Body>{msg}</Body>}
       </Card>
 
+      {list.length > 0 && (
+        <Card>
+          <H2>Резервные копии</H2>
+          <Body muted>Копия делается каждый день и перед загрузкой, сбросом или восстановлением.</Body>
+          {list.map((b) => (
+            <View key={b.id} style={styles.topic}>
+              <Text style={{ color: c.text, flex: 1 }}>
+                {new Date(b.at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {b.reason} ·{' '}
+                {b.answered}
+              </Text>
+              <Button
+                kind="secondary"
+                title="Вернуть"
+                onPress={() => restore(b.id).then((ok) => setMsg(ok ? 'Прогресс восстановлен из копии.' : 'Копия не найдена.'))}
+              />
+            </View>
+          ))}
+        </Card>
+      )}
+
       <Card>
         <H2>Сбросить прогресс</H2>
-        <Body muted>Удалит все ответы и очки на этом устройстве.</Body>
+        <Body muted>Удалит все ответы и очки на этом устройстве. Перед сбросом сохраняется копия, её можно вернуть.</Body>
         <Button
           kind="secondary"
           title={armed ? 'Нажмите ещё раз, чтобы удалить' : 'Сбросить'}

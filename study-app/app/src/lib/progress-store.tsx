@@ -1,21 +1,23 @@
 // Holds the learner's progress and saves it automatically after every change.
-// Stage 3 replaces AsyncStorage with SQLite + cloud sync; screens only use this hook.
-import AsyncStorage from '@react-native-async-storage/async-storage';
+// Storage: SQLite on the phone, localStorage in the browser (see storage.ts). Screens only use this hook.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Question } from './engine';
-import { emptyProgress, recordAnswer, type Progress } from './progress';
+import { emptyProgress, mergeProgress, recordAnswer, type Progress } from './progress';
+import { listBackups, loadProgress, logAttempt, makeBackup, readBackup, saveProgress, type Backup } from './storage';
 
-const KEY = 'acca_fa_app_progress_v1';
+const DAY = 24 * 3600 * 1000;
 
 type Store = {
   progress: Progress;
   loaded: boolean;
   saveState: 'saved' | 'saving' | 'error';
   answer: (q: Question, ok: boolean, sure?: boolean) => void;
-  importJson: (text: string) => string | null; // returns an error message or null
+  importJson: (text: string) => string | null; // merges, never replaces; returns an error message or null
   exportJson: () => string;
-  reset: () => void;
+  reset: () => void; // takes a backup first
+  backups: () => Promise<Backup[]>;
+  restore: (id: number) => Promise<boolean>; // takes a backup of the current state first
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -27,9 +29,13 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((raw) => {
-        if (raw) setProgress({ ...emptyProgress(), ...JSON.parse(raw) });
+    loadProgress()
+      .then(async (p) => {
+        if (!p) return;
+        setProgress({ ...emptyProgress(), ...p });
+        // Daily automatic backup, so even a bad day cannot cost more than one day of progress.
+        const last = (await listBackups())[0];
+        if (!last || Date.now() - last.at > DAY) await makeBackup(p, 'Ежедневная копия');
       })
       .catch(() => setSaveState('error'))
       .finally(() => setLoaded(true));
@@ -41,15 +47,20 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     setSaveState('saving');
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      AsyncStorage.setItem(KEY, JSON.stringify(progress))
+      saveProgress(progress)
         .then(() => setSaveState('saved'))
         .catch(() => setSaveState('error'));
     }, 300);
   }, [progress, loaded]);
 
   const answer = useCallback((q: Question, ok: boolean, sure?: boolean) => {
-    setProgress((p) => recordAnswer(p, q, ok, sure));
+    const now = Date.now();
+    setProgress((p) => recordAnswer(p, q, ok, sure, now));
+    logAttempt(q.id, ok, sure, now).catch(() => setSaveState('error'));
   }, []);
+
+  const current = useRef(progress);
+  current.current = progress;
 
   const exportJson = useCallback(() => JSON.stringify({ app: 'acca-fa', ...progress }), [progress]);
 
@@ -57,18 +68,31 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     try {
       const o = JSON.parse(text);
       if (!o || typeof o !== 'object' || typeof o.ans !== 'object') return 'Это не файл прогресса тренажёра.';
-      setProgress({ ...emptyProgress(), ...o, updatedAt: Date.now() });
+      makeBackup(current.current, 'Перед загрузкой прогресса').catch(() => {});
+      setProgress((p) => mergeProgress(p, { ...emptyProgress(), ...o }));
       return null;
     } catch {
       return 'Не удалось прочитать файл: он повреждён или это не JSON.';
     }
   }, []);
 
-  const reset = useCallback(() => setProgress({ ...emptyProgress(), updatedAt: Date.now() }), []);
+  const reset = useCallback(() => {
+    makeBackup(current.current, 'Перед сбросом').catch(() => {});
+    setProgress({ ...emptyProgress(), updatedAt: Date.now() });
+  }, []);
+
+  const backups = useCallback(() => listBackups(), []);
+  const restore = useCallback(async (id: number) => {
+    const p = await readBackup(id);
+    if (!p) return false;
+    await makeBackup(current.current, 'Перед восстановлением');
+    setProgress({ ...emptyProgress(), ...p, updatedAt: Date.now() });
+    return true;
+  }, []);
 
   const value = useMemo(
-    () => ({ progress, loaded, saveState, answer, importJson, exportJson, reset }),
-    [progress, loaded, saveState, answer, importJson, exportJson, reset],
+    () => ({ progress, loaded, saveState, answer, importJson, exportJson, reset, backups, restore }),
+    [progress, loaded, saveState, answer, importJson, exportJson, reset, backups, restore],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

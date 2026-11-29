@@ -179,3 +179,20 @@ export const questionFromId = (id: string): Question => {
   const [tid, L, i] = id.split('|');
   return getQ(tid, Number(L), Number(i));
 };
+
+/**
+ * Merges progress from another device or an imported file into the current one, so nothing is lost.
+ * Per question the record with the later attempt wins (it already carries that device's counts);
+ * per day the larger answer count wins; XP takes the larger total.
+ */
+export function mergeProgress(a: Progress, b: Progress): Progress {
+  const ans: Record<string, AnswerRecord> = { ...a.ans };
+  for (const [id, r] of Object.entries(b.ans ?? {})) {
+    const cur = ans[id];
+    if (!cur || r.last > cur.last) ans[id] = r;
+  }
+  const days: Record<string, number> = { ...a.days };
+  for (const [d, n] of Object.entries(b.days ?? {})) days[d] = Math.max(days[d] ?? 0, n);
+  const newer = (b.updatedAt ?? 0) > a.updatedAt ? b : a;
+  return { v: 1, ans, days, xp: Math.max(a.xp, b.xp ?? 0), examDate: newer.examDate ?? a.examDate ?? b.examDate, updatedAt: Date.now() };
+}
