@@ -18,3 +18,4 @@ export * from './diversity.js';
 export * from './exam.js';
 export * from './cards.js';
 export * from './mini.js';
+export * from './i18n.js';
