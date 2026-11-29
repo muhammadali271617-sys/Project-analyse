@@ -13,8 +13,10 @@ import UZ_G6 from './uz/gen_6.js';
 import EN_G6 from './en/gen_6.js';
 import UZ_G7 from './uz/gen_7.js';
 import EN_G7 from './en/gen_7.js';
+import UZ_G8 from './uz/gen_8.js';
+import EN_G8 from './en/gen_8.js';
 
 export default {
-  uz: [UZ_G1, UZ_G2, UZ_G3, UZ_G4, UZ_G5, UZ_G6, UZ_G7],
-  en: [EN_G1, EN_G2, EN_G3, EN_G4, EN_G5, EN_G6, EN_G7],
+  uz: [UZ_G1, UZ_G2, UZ_G3, UZ_G4, UZ_G5, UZ_G6, UZ_G7, UZ_G8],
+  en: [EN_G1, EN_G2, EN_G3, EN_G4, EN_G5, EN_G6, EN_G7, EN_G8],
 };

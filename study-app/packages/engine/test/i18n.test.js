@@ -49,7 +49,7 @@ test('question translations: keys exist, option counts match, localizeQ keeps th
     const q = getQ(t.id, L, i), lq = localizeQ(q, lang);
     if (lq.lang !== lang) continue;
     checked++;
-    assert.ok(scoreQ(lq, lq.a).ok);
+    assert.ok(scoreQ(lq, lq.k === 'multi' ? lq.parts.map((p) => p.a) : lq.a).ok, lq.id);
     if (lq.o) assert.equal(new Set(lq.o).size, lq.o.length, lq.id + ' duplicate options');
   }
   assert.ok(checked > 0);
