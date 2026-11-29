@@ -5,8 +5,10 @@ import UZ_G2 from './uz/gen_2.js';
 import EN_G2 from './en/gen_2.js';
 import UZ_G3 from './uz/gen_3.js';
 import EN_G3 from './en/gen_3.js';
+import UZ_G4 from './uz/gen_4.js';
+import EN_G4 from './en/gen_4.js';
 
 export default {
-  uz: [UZ_G1, UZ_G2, UZ_G3],
-  en: [EN_G1, EN_G2, EN_G3],
+  uz: [UZ_G1, UZ_G2, UZ_G3, UZ_G4],
+  en: [EN_G1, EN_G2, EN_G3, EN_G4],
 };
