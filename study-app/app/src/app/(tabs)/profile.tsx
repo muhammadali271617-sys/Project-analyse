@@ -12,14 +12,14 @@ import type { Backup } from '@/lib/storage';
 export default function ProfileScreen() {
   const c = useTheme();
   const { progress, saveState, exportJson, importJson, reset, backups, restore } = useProgress();
-  const [list, setList] = useState<Backup[]>([]);
-  useEffect(() => {
-    backups().then(setList).catch(() => {});
-  }, [backups, msg]);
   const [mode, setMode] = useState<'none' | 'export' | 'import'>('none');
   const [paste, setPaste] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
+  const [list, setList] = useState<Backup[]>([]);
+  useEffect(() => {
+    backups().then(setList).catch(() => {});
+  }, [backups, msg]);
 
   const answered = Object.keys(progress.ans).length;
   const attempts = Object.values(progress.ans).reduce((s, r) => s + r.n, 0);
