@@ -70,7 +70,7 @@ export default {
     'List of balances',
     '− # × # (credit shown as debit)',
     'Both amounts agree — so all the errors have been found.',
-    'Our supplier account in the payables ledger is $# Cr. The supplier’s statement shows $#. Difference: the supplier has not yet received our payment of $#, and we forgot to record a supplier invoice for $#. What is the correct amount owed to the supplier in our books?',
+    'Our supplier account in the payables ledger is $# Cr. The supplier’s statement shows $#. Difference: the supplier has not yet received our payment of $# and we forgot to record a supplier invoice for $#. What is the correct amount owed to the supplier in our books?',
     'Our account',
     '+ Unrecorded supplier invoice (our error)',
     'Correct amount owed',

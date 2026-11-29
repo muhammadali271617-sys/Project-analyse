@@ -12,7 +12,7 @@ export default {
     'Payables ledger control account: boshlang‘ich qoldiq $#; kreditga xaridlar $#; naqd xaridlar $#; yetkazib beruvchilarga to‘langan $#; purchase returns $#; discounts received $#; receivables bilan contra $#. Oxiridagi qoldiq qancha?',
     'Naqd xaridlar PLCA orqali o‘tmaydi.',
     'Payables ledger control account: boshlang‘ich qoldiq $#; kreditga xaridlar $#; yetkazib beruvchilarga to‘langan $#; purchase returns $#; discounts received $#; receivables bilan contra $#. Oxiridagi qoldiq qancha?',
-    'Receivables ledger control account qoldig‘i — $#, debitorlar ro‘yxati jami — $#. Xatolar topildi:',
+    'Receivables ledger control account qoldig‘i — $# debitorlar ro‘yxati jami — $#. Xatolar topildi:',
     '#) sales day book jami $# ga kam hisoblangan (undercast);',
     '#) $# umidsiz qarz mijoz analitikasida hisobdan chiqarilgan, lekin bosh kitobda emas;',
     '#) mijozning $# qoldig‘i ro‘yxatda tushib qolgan;',
