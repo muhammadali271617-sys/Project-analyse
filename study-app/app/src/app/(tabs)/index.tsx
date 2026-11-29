@@ -6,6 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { dayStreak, dueMistakes, predictedScore, unseenCount, weakTopics } from '@/lib/progress';
 import { plural } from '@/lib/format';
 import { useProgress } from '@/lib/progress-store';
+import { UpdateBanner } from '@/components/update-banner';
 
 export default function TodayScreen() {
   const c = useTheme();
@@ -20,6 +21,7 @@ export default function TodayScreen() {
 
   return (
     <Screen>
+      <UpdateBanner />
       <View style={styles.head}>
         <Label>{greeting}</Label>
         <H1>Сегодня</H1>

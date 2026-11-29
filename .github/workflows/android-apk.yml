@@ -44,6 +44,8 @@ jobs:
           CI: 1
       - name: Build release APK for phones (arm64 and armv7 only, keeps the file small)
         working-directory: study-app/app/android
+        env:
+          EXPO_PUBLIC_BUILD: ${{ github.run_number }}
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
       - run: cp android/app/build/outputs/apk/release/app-release.apk ../../fa-trainer.apk
       - uses: softprops/action-gh-release@v2
