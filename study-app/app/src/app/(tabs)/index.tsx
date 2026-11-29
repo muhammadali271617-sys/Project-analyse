@@ -99,10 +99,8 @@ export default function TodayScreen() {
       {MINI_EXAMS.length > 0 && (
         <Card>
           <H2>Мини-экзамены</H2>
-          <Body muted>Короткие экзамены на время по группе тем.</Body>
-          {MINI_EXAMS.map((m) => (
-            <Button key={m.id} kind="secondary" title={`${m.title} · ${m.n} вопр. · ${m.minutes} мин`} onPress={() => router.push(`/exam?mini=${m.id}`)} />
-          ))}
+          <Body muted>{MINI_EXAMS.length} коротких экзаменов на время: по теме, по разделу или микс.</Body>
+          <Button kind="secondary" title="Выбрать" onPress={() => router.push('/minis')} />
         </Card>
       )}
 
