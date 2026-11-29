@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Question } from './engine';
-import { dayKey, emptyProgress, mergeProgress, pickMission, recordAnswer, type Progress } from './progress';
+import { dayKey, emptyProgress, mergeProgress, pickMission, recordAnswer, type ExamResult, type Progress } from './progress';
 import { listBackups, loadProgress, logAttempt, makeBackup, readBackup, saveProgress, type Backup } from './storage';
 
 const DAY = 24 * 3600 * 1000;
@@ -16,6 +16,7 @@ type Store = {
   importJson: (text: string) => string | null; // merges, never replaces; returns an error message or null
   exportJson: () => string;
   reset: () => void; // takes a backup first
+  saveExam: (e: ExamResult) => void;
   backups: () => Promise<Backup[]>;
   restore: (id: number) => Promise<boolean>; // takes a backup of the current state first
 };
@@ -86,6 +87,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     setProgress({ ...emptyProgress(), updatedAt: Date.now() });
   }, []);
 
+  const saveExam = useCallback((e: ExamResult) => setProgress((p) => ({ ...p, exams: [...(p.exams ?? []), e].slice(-50), updatedAt: Date.now() })), []);
+
   const backups = useCallback(() => listBackups(), []);
   const restore = useCallback(async (id: number) => {
     const p = await readBackup(id);
@@ -96,8 +99,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ progress, loaded, saveState, answer, importJson, exportJson, reset, backups, restore }),
-    [progress, loaded, saveState, answer, importJson, exportJson, reset, backups, restore],
+    () => ({ progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, backups, restore }),
+    [progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, backups, restore],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

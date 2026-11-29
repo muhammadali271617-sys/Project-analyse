@@ -20,6 +20,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="practice" options={{ presentation: 'card' }} />
+          <Stack.Screen name="exam" options={{ presentation: 'card', gestureEnabled: false }} />
           <Stack.Screen name="reference" options={{ presentation: 'card' }} />
         </Stack>
       </ProgressProvider>

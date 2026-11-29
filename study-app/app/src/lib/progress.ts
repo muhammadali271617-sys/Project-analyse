@@ -19,8 +19,12 @@ export type Progress = {
   days: Record<string, number>; // YYYY-MM-DD -> answers that day
   examDate?: string;
   mission?: Mission;
+  exams?: ExamResult[];
   updatedAt: number;
 };
+
+/** One finished mock exam. pct = total marks out of 100. */
+export type ExamResult = { at: number; pct: number; a: number; b: number; minutes: number };
 
 /** Одна главная цель на день: тема и число вопросов. Выбирается утром и не меняется до конца дня. */
 export type Mission = { day: string; tid: string; target: number };
@@ -88,8 +92,24 @@ export function topicStats(p: Progress, tid: string): TopicStats {
   return { att, ok, seen, total, mistakes, readiness: att ? readiness : 0 };
 }
 
-/** Expected exam score: readiness of every topic, equally weighted until syllabus weights are added. */
+function mergeExams(a: ExamResult[] = [], b: ExamResult[] = []): ExamResult[] {
+  const byAt = new Map([...a, ...b].map((e) => [e.at, e]));
+  return [...byAt.values()].sort((x, y) => x.at - y.at).slice(-50);
+}
+
+/**
+ * Exam Readiness Score: topic readiness (accuracy × coverage) blended with recent mock exams.
+ * With mocks: 60% topics + 40% average of the last 3 mocks. Without: topics only.
+ */
 export function predictedScore(p: Progress): number | null {
+  const topics = topicScore(p);
+  const mocks = (p.exams ?? []).slice(-3);
+  if (!mocks.length) return topics;
+  const m = mocks.reduce((s, e) => s + e.pct, 0) / mocks.length;
+  return Math.round(topics === null ? m : 0.6 * topics + 0.4 * m);
+}
+
+function topicScore(p: Progress): number | null {
   const s = TOPICS.map((t) => topicStats(p, t.id));
   if (s.reduce((a, x) => a + x.att, 0) < 30) return null;
   return Math.round(s.reduce((a, x) => a + x.readiness, 0) / s.length);
@@ -198,7 +218,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   const days: Record<string, number> = { ...a.days };
   for (const [d, n] of Object.entries(b.days ?? {})) days[d] = Math.max(days[d] ?? 0, n);
   const newer = (b.updatedAt ?? 0) > a.updatedAt ? b : a;
-  return { v: 1, ans, days, xp: Math.max(a.xp, b.xp ?? 0), examDate: newer.examDate ?? a.examDate ?? b.examDate, mission: newer.mission ?? a.mission, updatedAt: Date.now() };
+  return { v: 1, ans, days, xp: Math.max(a.xp, b.xp ?? 0), examDate: newer.examDate ?? a.examDate ?? b.examDate, mission: newer.mission ?? a.mission, exams: mergeExams(a.exams, b.exams), updatedAt: Date.now() };
 }
 
 /** Weakest practised topic below 80% readiness; otherwise the least practised topic, in syllabus order. */

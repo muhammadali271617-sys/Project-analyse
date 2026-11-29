@@ -83,6 +83,12 @@ export default function TodayScreen() {
       </Card>
 
       <Card>
+        <H2>{t('exam.title')}</H2>
+        <Body muted>{progress.exams?.length ? t('exam.text', { last: `${progress.exams[progress.exams.length - 1].pct}%` }) : t('exam.none')}</Body>
+        <Button kind="secondary" title={t('exam.button')} onPress={() => router.push('/exam')} />
+      </Card>
+
+      <Card>
         <H2>{t('ref.title')}</H2>
         <Body muted>{t('ref.text', { f: FORMULAS.length, g: GLOSSARY.length })}</Body>
         <Button kind="secondary" title={t('ref.title')} onPress={() => router.push('/reference')} />

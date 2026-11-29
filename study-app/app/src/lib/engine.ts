@@ -59,3 +59,7 @@ export const topicById = (id: string): Topic | undefined => TOPICS.find((t) => t
 export const GLOSSARY: [string, string, string][] = E.GLOSSARY as [string, string, string][];
 /** [name, formula] */
 export const FORMULAS: [string, string][] = E.FORMULAS as [string, string][];
+
+export type Exam = { seed: number; sectionA: string[]; sectionB: (string | null)[]; minutes: number; passMark: number };
+/** Mock CBE: 35 × 2 marks + consolidation 15 + single-entity accounts 15, 2 hours. */
+export const buildExam = (seed: number): Exam => E.buildExam(seed);

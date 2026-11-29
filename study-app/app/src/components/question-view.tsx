@@ -13,10 +13,13 @@ export function QuestionView({
   q,
   onAnswered,
   onNext,
+  exam = false,
 }: {
   q: Question;
-  onAnswered: (ok: boolean, sure?: boolean) => void;
+  onAnswered: (ok: boolean, sure?: boolean, score?: { got: number; max: number }) => void;
   onNext: () => void;
+  /** Exam mode: no hints, no feedback; the answer is recorded and the next question opens. */
+  exam?: boolean;
 }) {
   const c = useTheme();
   const parts = q.k === 'multi' ? q.parts! : [q];
@@ -31,9 +34,13 @@ export function QuestionView({
   const result = checked ? scoreQ(q, q.k === 'multi' ? resp : (resp[0] as never)) : null;
 
   const check = () => {
-    setChecked(true);
     const s = scoreQ(q, q.k === 'multi' ? resp : (resp[0] as never));
-    onAnswered(s.ok, sure);
+    if (exam) {
+      onAnswered(s.ok, undefined, s);
+      return onNext();
+    }
+    setChecked(true);
+    onAnswered(s.ok, sure, s);
   };
 
   return (
@@ -102,16 +109,16 @@ export function QuestionView({
       {!checked && (
         <>
           <View style={styles.row}>
-            <Chip label="Уверен" on={sure === true} onPress={() => setSure(sure === true ? undefined : true)} />
-            <Chip label="Не уверен" on={sure === false} onPress={() => setSure(sure === false ? undefined : false)} />
-            {!!q.h && <Chip label={showHint ? 'Скрыть подсказку' : 'Подсказка'} on={showHint} onPress={() => setShowHint(!showHint)} />}
+            {!exam && <Chip label="Уверен" on={sure === true} onPress={() => setSure(sure === true ? undefined : true)} />}
+            {!exam && <Chip label="Не уверен" on={sure === false} onPress={() => setSure(sure === false ? undefined : false)} />}
+            {!exam && !!q.h && <Chip label={showHint ? 'Скрыть подсказку' : 'Подсказка'} on={showHint} onPress={() => setShowHint(!showHint)} />}
           </View>
           {showHint && !!q.h && (
             <Card>
               <RichText html={q.h} size={15} />
             </Card>
           )}
-          <Button title="Проверить" onPress={check} disabled={!complete} />
+          <Button title={exam ? 'Ответить' : 'Проверить'} onPress={check} disabled={!complete} />
         </>
       )}
 

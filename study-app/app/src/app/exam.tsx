@@ -1,0 +1,138 @@
+// Mock CBE: Section A 35 × 2 marks, Section B consolidation 15 + single-entity accounts 15, 2 hours.
+// No hints or feedback during the exam; answers still feed mistake replay.
+import { router } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { QuestionView } from '@/components/question-view';
+import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
+import { useTheme } from '@/hooks/use-theme';
+import { buildExam, topicById } from '@/lib/engine';
+import { questionFromId } from '@/lib/progress';
+import { useProgress } from '@/lib/progress-store';
+
+type Mark = { id: string; got: number; max: number; b: boolean };
+
+export default function ExamScreen() {
+  const c = useTheme();
+  const { answer, saveExam } = useProgress();
+  const exam = useMemo(() => buildExam(Date.now()), []);
+  const ids = useMemo(() => [...exam.sectionA, ...exam.sectionB.filter((x): x is string => !!x)], [exam]);
+  const [started, setStarted] = useState(false);
+  const [pos, setPos] = useState(0);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const t0 = useRef(0);
+  const [now, setNow] = useState(Date.now());
+  const [finished, setFinished] = useState(false);
+
+  const left = Math.max(0, exam.minutes * 60 - Math.floor((now - t0.current) / 1000));
+  useEffect(() => {
+    if (!started || finished) return;
+    const h = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(h);
+  }, [started, finished]);
+  useEffect(() => {
+    if (started && !finished && (left === 0 || pos >= ids.length)) setFinished(true);
+  }, [left, pos, ids.length, started, finished]);
+
+  const res = useMemo(() => {
+    const a = marks.filter((m) => !m.b).reduce((s, m) => s + (m.got >= m.max ? 2 : 0), 0);
+    const b = marks.filter((m) => m.b).reduce((s, m) => s + (m.max ? (m.got / m.max) * 15 : 0), 0);
+    const wrong = new Map<string, number>();
+    marks.filter((m) => m.got < m.max).forEach((m) => wrong.set(m.id.split('|')[0], (wrong.get(m.id.split('|')[0]) ?? 0) + 1));
+    return { a, b: Math.round(b * 10) / 10, pct: Math.round(a + b), weak: [...wrong.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5) };
+  }, [marks]);
+
+  const saved = useRef(false);
+  useEffect(() => {
+    if (finished && !saved.current && marks.length) {
+      saved.current = true;
+      saveExam({ at: Date.now(), pct: res.pct, a: res.a, b: res.b, minutes: Math.round((Date.now() - t0.current) / 60000) });
+    }
+  }, [finished, marks.length, res, saveExam]);
+
+  const exit = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  if (!started)
+    return (
+      <Screen tabs={false}>
+        <Pressable onPress={exit} hitSlop={12}>
+          <Text style={{ color: c.accent, fontWeight: '700', fontSize: 16 }}>← Выйти</Text>
+        </Pressable>
+        <H1>Пробный экзамен</H1>
+        <Card>
+          <Body>Section A: 35 вопросов по 2 балла.</Body>
+          <Body>Section B: консолидация (15 баллов) и отчётность одной компании (15 баллов).</Body>
+          <Body>Время 2 часа, проходной балл 50%. Подсказок и проверки по ходу нет, итог в конце.</Body>
+          <Button
+            title="Начать экзамен"
+            onPress={() => {
+              t0.current = Date.now();
+              setNow(Date.now());
+              setStarted(true);
+            }}
+          />
+        </Card>
+      </Screen>
+    );
+
+  if (finished)
+    return (
+      <Screen tabs={false}>
+        <H1>{res.pct}%</H1>
+        <Body>{res.pct >= exam.passMark ? 'Экзамен сдан. Отличная работа.' : 'Пока ниже 50%. Ошибки ушли на повтор, следующий пробник будет лучше.'}</Body>
+        <Card>
+          <Label>Section A</Label>
+          <Text style={{ color: c.text, fontSize: 20, fontWeight: '800' }}>{res.a} / 70</Text>
+          <Label>Section B</Label>
+          <Text style={{ color: c.text, fontSize: 20, fontWeight: '800' }}>{res.b} / 30</Text>
+          <Body muted>Отвечено {marks.length} из {ids.length}.</Body>
+        </Card>
+        {res.weak.length > 0 && (
+          <Card>
+            <H2>Где больше всего ошибок</H2>
+            {res.weak.map(([tid, n]) => (
+              <Body key={tid}>
+                {topicById(tid)?.icon} {topicById(tid)?.name}: {n}
+              </Body>
+            ))}
+          </Card>
+        )}
+        <Button title="На главную" onPress={() => router.replace('/')} />
+      </Screen>
+    );
+
+  const q = questionFromId(ids[pos]);
+  const inB = pos >= exam.sectionA.length;
+  const mm = Math.floor(left / 60);
+  return (
+    <Screen tabs={false}>
+      <View style={styles.top}>
+        <Pressable onPress={() => setFinished(true)} hitSlop={12}>
+          <Text style={{ color: c.accent, fontWeight: '700', fontSize: 16 }}>Завершить</Text>
+        </Pressable>
+        <Text style={{ color: left < 600 ? c.bad : c.textSecondary, fontVariant: ['tabular-nums'], fontWeight: '700' }}>
+          {Math.floor(mm / 60)}:{String(mm % 60).padStart(2, '0')}:{String(left % 60).padStart(2, '0')}
+        </Text>
+        <Text style={{ color: c.textSecondary, fontVariant: ['tabular-nums'] }}>
+          {inB ? 'B' : 'A'} · {pos + 1} / {ids.length}
+        </Text>
+      </View>
+      <Bar value={(pos / ids.length) * 100} />
+      <QuestionView
+        key={q.id}
+        q={q}
+        exam
+        onAnswered={(ok, _sure, s) => {
+          answer(q, ok, undefined);
+          setMarks((m) => [...m, { id: q.id, got: s?.got ?? (ok ? 1 : 0), max: s?.max ?? 1, b: inB }]);
+        }}
+        onNext={() => setPos((p) => p + 1)}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
+});
