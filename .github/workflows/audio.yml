@@ -1,0 +1,45 @@
+# Generates Audio Academy MP3s with a free neural voice and publishes them as the "audio-v1" release.
+# The app downloads each lesson on demand, so the APK stays small. Runs when the scripts change.
+name: Audio lessons
+
+on:
+  push:
+    paths: ['study-app/packages/engine/tools/audio-scripts.js', 'study-app/packages/engine/tools/tts.py', 'study-app/packages/engine/src/content/**', '.github/workflows/audio.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: audio
+  cancel-in-progress: true
+
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: study-app/packages/engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install edge-tts==7.0.2
+      - run: node tools/audio-scripts.js ../../../scripts
+      - run: python tools/tts.py ../../../scripts ../../../audio
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: audio-v1
+          name: Аудиоуроки
+          body: Аудиоуроки для приложения (Learn, Revise, Test по каждой теме). Скачиваются из приложения.
+          prerelease: true
+          make_latest: false
+          files: |
+            audio/*.mp3
+            audio/manifest.json
