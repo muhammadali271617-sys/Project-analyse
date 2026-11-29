@@ -26,11 +26,13 @@ import EN_T8 from './content/i18n/en/theory_8.js';
 import GEN_KEYS from './content/i18n/gen_keys.js';
 import { trGenerated } from './genfrag.js';
 import GEN_PACKS from './content/i18n/gen_packs.js';
+import Q_PACKS from './content/i18n/q_packs.js';
 
 const LANGS = ['ru', 'uz', 'en'];
 const TR = { uz: UZ, en: EN };
 UZ.questions = Object.assign({}, UZ_Q1);
 EN.questions = Object.assign({}, EN_Q1);
+for (const [lang, packs] of Object.entries(Q_PACKS)) for (const pack of packs) Object.assign(TR[lang].questions, pack);
 
 /** Syllabus areas A–H. */
 const AREAS = {
