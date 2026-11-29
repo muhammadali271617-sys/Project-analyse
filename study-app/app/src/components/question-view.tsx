@@ -24,7 +24,7 @@ export function QuestionView({
   exam?: boolean;
 }) {
   const c = useTheme();
-  const { lang, t } = useI18n();
+  const { lang, t, tx } = useI18n();
   const q = useMemo(() => localizeQ(q0, lang), [q0, lang]);
   const parts = q.k === 'multi' ? q.parts! : [q];
   const [resp, setResp] = useState<PartResp[]>(() => parts.map(() => undefined));
@@ -104,7 +104,7 @@ export function QuestionView({
           )}
           {checked && q.k === 'multi' && (
             <Body muted>
-              Верный ответ: <Text style={{ fontWeight: '700', color: c.text }}>{ansText(p)}</Text>
+              {t('q.correct')} <Text style={{ fontWeight: '700', color: c.text }}>{ansText(p)}</Text>
             </Body>
           )}
         </View>
@@ -131,7 +131,7 @@ export function QuestionView({
           <Card style={{ borderColor: result.ok ? c.good : c.bad, borderWidth: 1.5 }}>
             <Text style={[styles.verdict, { color: result.ok ? c.good : c.bad }]}>
               {result.ok ? t('q.right') : q.k === 'multi' ? t('q.got', { a: result.got, b: result.max }) : t('q.wrong')}
-              {result.ok && sure === false ? ' (но вы не были уверены, вопрос вернётся на повтор)' : ''}
+              {result.ok && sure === false ? tx(' (но вы не были уверены, вопрос вернётся на повтор)', ' (lekin ishonchingiz komil emas edi, savol takrorga qaytadi)', ' (but you were not sure, so it comes back for review)') : ''}
             </Text>
             {!result.ok && q.k !== 'multi' && (
               <Body>
@@ -148,6 +148,7 @@ export function QuestionView({
 }
 
 function NumInput({ value, onChange, unit, disabled }: { value: string; onChange: (v: string) => void; unit?: string; disabled: boolean }) {
+  const { tx } = useI18n();
   const c = useTheme();
   return (
     <View style={[styles.num, { borderColor: c.line, backgroundColor: c.backgroundElement }]}>
@@ -157,7 +158,7 @@ function NumInput({ value, onChange, unit, disabled }: { value: string; onChange
         onChangeText={onChange}
         editable={!disabled}
         keyboardType="numbers-and-punctuation"
-        placeholder="Ваш ответ"
+        placeholder={tx('Ваш ответ', 'Javobingiz', 'Your answer')}
         placeholderTextColor={c.textSecondary}
         style={[styles.numText, { flex: 1, color: c.text }]}
       />

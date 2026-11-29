@@ -25,7 +25,7 @@ export default function ProfileScreen() {
   const [paste, setPaste] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
-  const { lang, setLang, t } = useI18n();
+  const { lang, setLang, t, tx, days } = useI18n();
   const sync = useSync();
   const theme = useThemeMode();
   const { packs, install, remove } = usePacks();
@@ -43,23 +43,23 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      <H1>Прогресс</H1>
+      <H1>{tx('Прогресс', 'Natijalar', 'Progress')}</H1>
       <Text style={{ color: saveState === 'error' ? c.bad : c.textSecondary }}>
-        {saveState === 'saved' ? 'Всё сохранено на этом устройстве' : saveState === 'saving' ? 'Сохраняю…' : 'Не удалось сохранить. Проверьте память устройства.'}
+        {saveState === 'saved' ? tx('Всё сохранено на этом устройстве', 'Hammasi shu qurilmada saqlangan', 'Everything is saved on this device') : saveState === 'saving' ? tx('Сохраняю…', 'Saqlanmoqda…', 'Saving…') : tx('Не удалось сохранить. Проверьте память устройства.', 'Saqlab bo‘lmadi. Qurilma xotirasini tekshiring.', 'Could not save. Check the device storage.')}
       </Text>
 
       <Card>
         <View style={styles.grid}>
-          <Fig label="Прогноз балла" value={score === null ? '—' : `${score}%`} />
-          <Fig label="Точность" value={attempts ? `${Math.round((correct / attempts) * 100)}%` : '—'} />
-          <Fig label="Вопросов" value={String(answered)} />
-          <Fig label="Серия" value={`${streak} ${plural(streak, 'день', 'дня', 'дней')}`} />
+          <Fig label={tx('Прогноз балла', 'Ball prognozi', 'Predicted score')} value={score === null ? '—' : `${score}%`} />
+          <Fig label={tx('Точность', 'Aniqlik', 'Accuracy')} value={attempts ? `${Math.round((correct / attempts) * 100)}%` : '—'} />
+          <Fig label={tx('Вопросов', 'Savollar', 'Questions')} value={String(answered)} />
+          <Fig label={tx('Серия', 'Seriya', 'Streak')} value={days(streak)} />
         </View>
-        <Body muted>Новых вопросов в базе осталось: {unseenCount(progress)}.</Body>
+        <Body muted>{tx('Новых вопросов в базе осталось', 'Bazada yangi savollar qoldi', 'New questions left in the bank')}: {unseenCount(progress)}.</Body>
       </Card>
 
       <Card>
-        <H2>Последние 14 дней</H2>
+        <H2>{tx('Последние 14 дней', 'Oxirgi 14 kun', 'Last 14 days')}</H2>
         <View style={styles.chart}>
           {st.daily.map((d) => {
             const max = Math.max(10, ...st.daily.map((x) => x.n));
@@ -71,20 +71,20 @@ export default function ProfileScreen() {
           })}
         </View>
         <Body muted>
-          На этой неделе занимались {st.daysThisWeek} из 7 дней.
-          {st.accThisWeek !== null ? ` Точность ${st.accThisWeek}%` : ''}
-          {st.accThisWeek !== null && st.accLastWeek !== null ? ` (неделю назад ${st.accLastWeek}%).` : st.accThisWeek !== null ? '.' : ''}
-          {` Исправлено ошибок: ${st.fixedMistakes}, ещё на повторе: ${st.openMistakes}.`}
+          {tx(`На этой неделе занимались ${st.daysThisWeek} из 7 дней.`, `Bu hafta 7 kundan ${st.daysThisWeek} kun shug‘ullandingiz.`, `Studied ${st.daysThisWeek} of 7 days this week.`)}
+          {st.accThisWeek !== null ? ` ${tx(tx('Точность', 'Aniqlik', 'Accuracy'), 'Aniqlik', 'Accuracy')} ${st.accThisWeek}%` : ''}
+          {st.accThisWeek !== null && st.accLastWeek !== null ? ` (${tx('неделю назад', 'bir hafta oldin', 'a week ago')} ${st.accLastWeek}%).` : st.accThisWeek !== null ? '.' : ''}
+          {' ' + tx(`Исправлено ошибок: ${st.fixedMistakes}, ещё на повторе: ${st.openMistakes}.`, `Tuzatilgan xatolar: ${st.fixedMistakes}, hali takrorda: ${st.openMistakes}.`, `Mistakes fixed: ${st.fixedMistakes}, still in review: ${st.openMistakes}.`)}
         </Body>
         {!!progress.exams?.length && (
           <Body muted>
-            Пробные экзамены: {progress.exams.slice(-5).map((e) => `${e.pct}%`).join(' → ')}
+            {tx('Пробные экзамены', 'Sinov imtihonlari', 'Mock exams')}: {progress.exams.slice(-5).map((e) => `${e.pct}%`).join(' → ')}
           </Body>
         )}
       </Card>
 
       <Card>
-        <H2>Готовность по темам</H2>
+        <H2>{tx('Готовность по темам', 'Mavzular bo‘yicha tayyorlik', 'Readiness by topic')}</H2>
         {L10.topics.map((t) => {
           const s = topicStats(progress, t.id);
           return (
@@ -102,26 +102,26 @@ export default function ProfileScreen() {
       </Card>
 
       <Card>
-        <H2>Распорядок и напоминания</H2>
-        <Body muted>{progress.routine ? (progress.routine.enabled ? 'Напоминания включены и подстраиваются под ваш день.' : 'Напоминания выключены.') : 'Распорядок ещё не настроен.'}</Body>
-        <Button kind="secondary" title="Изменить" onPress={() => router.push('/routine')} />
+        <H2>{tx('Распорядок и напоминания', 'Kun tartibi va eslatmalar', 'Routine and reminders')}</H2>
+        <Body muted>{progress.routine ? (progress.routine.enabled ? tx('Напоминания включены и подстраиваются под ваш день.', 'Eslatmalar yoqilgan va kuningizga moslashadi.', 'Reminders are on and adapt to your day.') : tx('Напоминания выключены.', 'Eslatmalar o‘chirilgan.', 'Reminders are off.')) : tx('Распорядок ещё не настроен.', 'Kun tartibi hali sozlanmagan.', 'Routine is not set up yet.')}</Body>
+        <Button kind="secondary" title={tx('Изменить', 'O‘zgartirish', 'Change')} onPress={() => router.push('/routine')} />
       </Card>
 
       <Card>
-        <H2>Пакеты вопросов</H2>
-        <Body muted>Новые базы вопросов, например от Claude, в формате JSON. Они идут в отдельные банки и не меняют основную базу и пробный экзамен.</Body>
+        <H2>{tx('Пакеты вопросов', 'Savol paketlari', 'Question packs')}</H2>
+        <Body muted>{tx('Новые базы вопросов, например от Claude, в формате JSON. Они идут в отдельные банки и не меняют основную базу и пробный экзамен.', 'Yangi savol bazalari, masalan Claude’dan, JSON formatida. Ular alohida banklarga tushadi va asosiy baza hamda sinov imtihonini o‘zgartirmaydi.', 'New question banks, for example from Claude, in JSON format. They go into separate banks and do not change the main bank or the mock exam.')}</Body>
         {packs.map((p) => (
           <View key={p.id} style={styles.topic}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ color: c.text, fontWeight: '600' }} numberOfLines={1}>{p.name}</Text>
-              <Text style={{ color: c.textSecondary, fontSize: 12 }}>{BANK_NAMES[p.bank]} · {p.questions.length} вопросов</Text>
+              <Text style={{ color: c.textSecondary, fontSize: 12 }}>{BANK_NAMES[p.bank]} · {p.questions.length} {tx('вопросов', 'savol', 'questions')}</Text>
             </View>
-            <Button kind="secondary" title="Решать" onPress={() => router.push(`/practice?mode=pack&pack=${p.id}`)} />
-            <Button kind="secondary" title="Удалить" onPress={() => remove(p.id)} />
+            <Button kind="secondary" title={tx('Решать', 'Yechish', 'Solve')} onPress={() => router.push(`/practice?mode=pack&pack=${p.id}`)} />
+            <Button kind="secondary" title={tx('Удалить', 'O‘chirish', 'Delete')} onPress={() => remove(p.id)} />
           </View>
         ))}
         <Button
-          title="Загрузить пакет из файла"
+          title={tx('Загрузить пакет из файла', 'Paketni fayldan yuklash', 'Load a pack from a file')}
           onPress={async () => {
             const r = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true });
             if (r.canceled || !r.assets?.[0]) return;
@@ -132,15 +132,15 @@ export default function ProfileScreen() {
       </Card>
 
       <Card>
-        <H2>Оформление</H2>
+        <H2>{tx('Оформление', 'Ko‘rinish', 'Appearance')}</H2>
         <View style={[styles.row, { flexWrap: 'wrap' }]}>
           {THEME_MODES.map((m) => (
             <View key={m.id} style={{ flexBasis: '47%', flexGrow: 1 }}>
-              <Button kind={theme.mode === m.id ? 'primary' : 'secondary'} title={m.name} onPress={() => theme.setMode(m.id)} />
+              <Button kind={theme.mode === m.id ? 'primary' : 'secondary'} title={({ system: tx('Как в телефоне', 'Telefondagidek', 'Like the phone'), light: tx('Дневная', 'Kunduzgi', 'Light'), dark: tx('Ночная', 'Tungi', 'Dark'), auto: tx('Авто по времени', 'Vaqtga ko‘ra avto', 'Auto by time') } as Record<string, string>)[m.id] ?? m.name} onPress={() => theme.setMode(m.id)} />
             </View>
           ))}
         </View>
-        <Body muted>«Авто» включает ночную тему с 19:00 до 07:00.</Body>
+        <Body muted>{tx('«Авто» включает ночную тему с 19:00 до 07:00.', '«Avto» tungi mavzuni 19:00 dan 07:00 gacha yoqadi.', '“Auto” turns on the dark theme from 19:00 to 07:00.')}</Body>
       </Card>
 
       <Card>
@@ -156,36 +156,36 @@ export default function ProfileScreen() {
       </Card>
 
       <Card>
-        <H2>Синхронизация</H2>
+        <H2>{tx('Синхронизация', 'Sinxronlash', 'Sync')}</H2>
         <Body muted>
           {!sync.enabled
-            ? 'Облако подключается. Пока прогресс можно перенести вручную: загруженный прогресс объединяется с текущим, ничего не стирается.'
+            ? tx('Облако подключается. Пока прогресс можно перенести вручную: загруженный прогресс объединяется с текущим, ничего не стирается.', 'Bulut ulanmoqda. Hozircha progressni qo‘lda ko‘chirish mumkin: yuklangan progress joriysi bilan birlashadi, hech narsa o‘chmaydi.', 'The cloud is connecting. For now you can move progress manually: imported progress is merged with the current one, nothing is erased.')
             : sync.session
-              ? `Аккаунт ${sync.session.user.email}: прогресс общий для телефона и ноутбука.`
-              : 'Войдите, чтобы прогресс был общим на телефоне и ноутбуке.'}
+              ? tx(`Аккаунт ${sync.session.user.email}: прогресс общий для телефона и ноутбука.`, `Akkaunt ${sync.session.user.email}: telefon va noutbuk uchun progress umumiy.`, `Account ${sync.session.user.email}: progress is shared between phone and laptop.`)
+              : tx('Войдите, чтобы прогресс был общим на телефоне и ноутбуке.', 'Telefon va noutbukda progress umumiy bo‘lishi uchun kiring.', 'Sign in to share progress between phone and laptop.')}
         </Body>
-        {sync.enabled && <Button title={sync.session ? 'Аккаунт' : 'Войти или создать аккаунт'} onPress={() => router.push('/account')} />}
-        <Label>Вручную</Label>
+        {sync.enabled && <Button title={sync.session ? tx('Аккаунт', 'Akkaunt', 'Account') : tx('Войти или создать аккаунт', 'Kirish yoki akkaunt yaratish', 'Sign in or create an account')} onPress={() => router.push('/account')} />}
+        <Label>{tx('Вручную', 'Qo‘lda', 'Manually')}</Label>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Button kind="secondary" title="Выгрузить" onPress={() => setMode(mode === 'export' ? 'none' : 'export')} />
+            <Button kind="secondary" title={tx('Выгрузить', 'Eksport', 'Export')} onPress={() => setMode(mode === 'export' ? 'none' : 'export')} />
           </View>
           <View style={{ flex: 1 }}>
-            <Button kind="secondary" title="Загрузить" onPress={() => setMode(mode === 'import' ? 'none' : 'import')} />
+            <Button kind="secondary" title={tx('Загрузить', 'Import', 'Import')} onPress={() => setMode(mode === 'import' ? 'none' : 'import')} />
           </View>
         </View>
         {mode === 'export' && (
           <>
-            <Label>Скопируйте текст и вставьте на другом устройстве</Label>
+            <Label>{tx('Скопируйте текст и вставьте на другом устройстве', 'Matnni nusxalang va boshqa qurilmaga joylang', 'Copy the text and paste it on the other device')}</Label>
             <TextInput value={exportJson()} multiline editable={false} selectTextOnFocus style={[styles.box, { color: c.text, borderColor: c.line }]} />
           </>
         )}
         {mode === 'import' && (
           <>
-            <Label>Вставьте выгруженный прогресс</Label>
+            <Label>{tx('Вставьте выгруженный прогресс', 'Eksport qilingan progressni joylang', 'Paste the exported progress')}</Label>
             <TextInput value={paste} onChangeText={setPaste} multiline placeholder="{ ... }" placeholderTextColor={c.textSecondary} style={[styles.box, { color: c.text, borderColor: c.line }]} />
             <Button
-              title="Загрузить прогресс"
+              title={tx('Загрузить прогресс', 'Progressni yuklash', 'Import progress')}
               disabled={!paste.trim()}
               onPress={() => {
                 if (/"format"\s*:\s*"fa-pack"/.test(paste)) {
@@ -194,7 +194,7 @@ export default function ProfileScreen() {
                   return;
                 }
                 const err = importJson(paste);
-                setMsg(err ?? 'Прогресс загружен.');
+                setMsg(err ?? tx('Прогресс загружен.', 'Progress yuklandi.', 'Progress imported.'));
                 if (!err) setPaste('');
               }}
             />
@@ -205,18 +205,18 @@ export default function ProfileScreen() {
 
       {list.length > 0 && (
         <Card>
-          <H2>Резервные копии</H2>
-          <Body muted>Копия делается каждый день и перед загрузкой, сбросом или восстановлением.</Body>
+          <H2>{tx('Резервные копии', 'Zaxira nusxalar', 'Backups')}</H2>
+          <Body muted>{tx('Копия делается каждый день и перед загрузкой, сбросом или восстановлением.', 'Nusxa har kuni hamda yuklash, tiklash yoki o‘chirishdan oldin olinadi.', 'A copy is made every day and before an import, reset or restore.')}</Body>
           {list.map((b) => (
             <View key={b.id} style={styles.topic}>
               <Text style={{ color: c.text, flex: 1 }}>
-                {new Date(b.at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {b.reason} ·{' '}
+                {new Date(b.at).toLocaleString(lang === 'en' ? 'en-GB' : lang === 'uz' ? 'uz-Latn-UZ' : 'ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {b.reason} ·{' '}
                 {b.answered}
               </Text>
               <Button
                 kind="secondary"
-                title="Вернуть"
-                onPress={() => restore(b.id).then((ok) => setMsg(ok ? 'Прогресс восстановлен из копии.' : 'Копия не найдена.'))}
+                title={tx('Вернуть', 'Qaytarish', 'Restore')}
+                onPress={() => restore(b.id).then((ok) => setMsg(ok ? tx('Прогресс восстановлен из копии.', 'Progress nusxadan tiklandi.', 'Progress restored from the backup.') : tx('Копия не найдена.', 'Nusxa topilmadi.', 'Backup not found.')))}
               />
             </View>
           ))}
@@ -224,16 +224,16 @@ export default function ProfileScreen() {
       )}
 
       <Card>
-        <H2>Сбросить прогресс</H2>
-        <Body muted>Удалит все ответы и очки на этом устройстве. Перед сбросом сохраняется копия, её можно вернуть.</Body>
+        <H2>{tx('Сбросить прогресс', 'Progressni o‘chirish', 'Reset progress')}</H2>
+        <Body muted>{tx('Удалит все ответы и очки на этом устройстве. Перед сбросом сохраняется копия, её можно вернуть.', 'Shu qurilmadagi barcha javoblar va ballar o‘chadi. Oldin nusxa saqlanadi, uni qaytarish mumkin.', 'Deletes all answers and points on this device. A backup is saved first and can be restored.')}</Body>
         <Button
           kind="secondary"
-          title={armed ? 'Нажмите ещё раз, чтобы удалить' : 'Сбросить'}
+          title={armed ? tx('Нажмите ещё раз, чтобы удалить', 'O‘chirish uchun yana bosing', 'Tap again to delete') : tx('Сбросить', 'O‘chirish', 'Reset')}
           onPress={() => {
             if (!armed) return setArmed(true);
             reset();
             setArmed(false);
-            setMsg('Прогресс сброшен.');
+            setMsg(tx('Прогресс сброшен.', 'Progress o‘chirildi.', 'Progress reset.'));
           }}
         />
       </Card>

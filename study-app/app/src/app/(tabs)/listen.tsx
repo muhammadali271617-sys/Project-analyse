@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useI18n } from '@/lib/i18n';
 import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { MODES, RATES, AUDIO_BASE, type AudioMode } from '@/lib/audio-common';
@@ -17,6 +18,7 @@ type Manifest = Record<string, Partial<Record<AudioMode, number>>>;
 export default function ListenScreen() {
   const L10 = useTopics();
   const c = useTheme();
+  const { tx } = useI18n();
   const p = usePlayer();
   const [man, setMan] = useState<Manifest>({});
   const [bytes, setBytes] = useState(0);
@@ -40,7 +42,7 @@ export default function ListenScreen() {
 
   return (
     <Screen>
-      <H1>Слушать</H1>
+      <H1>{tx('Слушать', 'Tinglash', 'Listen')}</H1>
 
       {p.track && cur ? (
         <Card tone="accent">
@@ -56,7 +58,7 @@ export default function ListenScreen() {
           </Text>
           <View style={styles.controls}>
             <Ctl label="−15" onPress={() => p.skip(-15)} color={c.onAccent} />
-            <Ctl label={p.loading ? '…' : p.playing ? 'Пауза' : 'Играть'} onPress={p.toggle} color={c.onAccent} big />
+            <Ctl label={p.loading ? '…' : p.playing ? tx('Пауза', 'Pauza', 'Pause') : tx('Играть', 'Ijro', 'Play')} onPress={p.toggle} color={c.onAccent} big />
             <Ctl label="+15" onPress={() => p.skip(15)} color={c.onAccent} />
           </View>
           <View style={styles.controls}>
@@ -69,16 +71,15 @@ export default function ListenScreen() {
         </Card>
       ) : (
         <Card>
-          <H2>Учитесь, когда не можете смотреть на экран</H2>
+          <H2>{tx('Учитесь, когда не можете смотреть на экран', 'Ekranga qaray olmaganda o‘rganing', 'Learn when you can’t look at the screen')}</H2>
           <Body muted>
-            Learn объясняет тему, Revise быстро повторяет, Test задаёт вопросы с паузой на ответ. Играет в фоне и при заблокированном экране,
-            управляется кнопками наушников. После первого прослушивания урок работает без интернета.
+            {tx('Learn объясняет тему, Revise быстро повторяет, Test задаёт вопросы с паузой на ответ. Играет в фоне и при заблокированном экране, управляется кнопками наушников. После первого прослушивания урок работает без интернета.', 'Learn mavzuni tushuntiradi, Revise tez takrorlaydi, Test javob uchun pauza bilan savol beradi. Fonda va ekran qulflanganda ham ishlaydi, quloqchin tugmalari bilan boshqariladi. Birinchi tinglashdan keyin dars internetsiz ishlaydi. Audio hozircha rus tilida.', 'Learn explains the topic, Revise recaps it fast, Test asks questions with a pause to answer. Plays in the background and with the screen locked, controlled by headphone buttons. After the first listen a lesson works offline. Audio is in Russian for now.')}
           </Body>
         </Card>
       )}
       {!!p.error && <Body>{p.error}</Body>}
 
-      <Label>Уроки по темам</Label>
+      <Label>{tx('Уроки по темам', 'Mavzular bo‘yicha darslar', 'Lessons by topic')}</Label>
       {L10.topics.map((t) => (
         <View key={t.id} style={[styles.row, { borderColor: c.line }]}>
           <Text style={styles.icon}>{t.icon}</Text>
@@ -106,7 +107,7 @@ export default function ListenScreen() {
                     </Text>
                     <Text style={{ color: c.textSecondary, fontSize: 11 }}>
                       {d ? mmss(d) : ''}
-                      {saved ? ' · офлайн' : ''}
+                      {saved ? tx(' · офлайн', ' · oflayn', ' · offline') : ''}
                     </Text>
                   </Pressable>
                 );
@@ -118,10 +119,10 @@ export default function ListenScreen() {
 
       {bytes > 0 && (
         <Card>
-          <Body muted>Скачано аудио: {(bytes / 1048576).toFixed(1)} МБ.</Body>
+          <Body muted>{tx('Скачано аудио', 'Yuklangan audio', 'Downloaded audio')}: {(bytes / 1048576).toFixed(1)} {tx('МБ', 'MB', 'MB')}.</Body>
           <Button
             kind="secondary"
-            title="Удалить скачанное"
+            title={tx('Удалить скачанное', 'Yuklanganlarni o‘chirish', 'Delete downloads')}
             onPress={() => {
               deleteDownloads();
               setBytes(0);

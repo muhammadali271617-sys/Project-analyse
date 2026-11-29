@@ -19,7 +19,7 @@ export default function PracticeScreen() {
   const { progress, answer, loaded } = useProgress();
   const [pos, setPos] = useState(0);
   const [right, setRight] = useState(0);
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
   const start = useRef<number | null>(null);
 
   // The list is fixed when the session opens, so answering does not reshuffle it.
@@ -46,11 +46,11 @@ export default function PracticeScreen() {
   const focusTid = params.mode === 'mission' ? progress.mission?.tid : params.mode === 'topic' ? params.tid : undefined;
   const title =
     params.mode === 'topic' || params.mode === 'mission'
-      ? L10.topic(focusTid ?? '')?.name ?? 'Тема'
+      ? L10.topic(focusTid ?? '')?.name ?? tx('Тема', 'Mavzu', 'Topic')
       : params.mode === 'quick'
         ? t('quick.title')
         : params.mode === 'pack'
-          ? 'Пакет вопросов'
+          ? tx('Пакет вопросов', 'Savol paketi', 'Question pack')
           : params.mode === 'replay'
           ? t('replay.title')
           : t('session.title');
@@ -72,7 +72,7 @@ export default function PracticeScreen() {
 
       {loaded && ids.length === 0 && (
         <Card>
-          <Body>Новых вопросов здесь не осталось. Загрузите новую базу тестов или выберите другую тему.</Body>
+          <Body>{tx('Новых вопросов здесь не осталось. Загрузите новую базу тестов или выберите другую тему.', 'Bu yerda yangi savollar qolmadi. Yangi test bazasini yuklang yoki boshqa mavzuni tanlang.', 'No new questions left here. Load a new test bank or choose another topic.')}</Body>
         </Card>
       )}
 
@@ -91,17 +91,17 @@ export default function PracticeScreen() {
       {done && (
         <Card>
           <H1>
-            {right} из {ids.length}
+            {right} / {ids.length}
           </H1>
           <Body muted>
             {right / ids.length >= 0.8
-              ? 'Отличный результат. Ошибки вернутся на повтор в нужный день.'
-              : 'Ошибки сохранены и вернутся на повтор завтра с новыми цифрами.'}
+              ? tx('Отличный результат. Ошибки вернутся на повтор в нужный день.', 'Ajoyib natija. Xatolar kerakli kunda takrorga qaytadi.', 'Great result. Mistakes will come back for review on the right day.')
+              : tx('Ошибки сохранены и вернутся на повтор завтра с новыми цифрами.', 'Xatolar saqlandi va ertaga yangi raqamlar bilan takrorga qaytadi.', 'Mistakes are saved and will come back tomorrow with new numbers.')}
           </Body>
           {focusTid && start.current !== null && (
             <Body>{t('result.ready', { a: start.current, b: topicStats(progress, focusTid).readiness })}</Body>
           )}
-          <Button title="На главную" onPress={() => router.replace('/')} />
+          <Button title={tx('На главную', 'Bosh sahifaga', 'Home')} onPress={() => router.replace('/')} />
         </Card>
       )}
     </Screen>

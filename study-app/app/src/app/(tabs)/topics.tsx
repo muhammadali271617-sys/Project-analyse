@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useI18n } from '@/lib/i18n';
 import { RichText } from '@/components/rich-text';
 import { Bar, Body, Button, Card, H1, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,6 +14,7 @@ import { useProgress } from '@/lib/progress-store';
 export default function TopicsScreen() {
   const L10 = useTopics();
   const c = useTheme();
+  const { tx, lang } = useI18n();
   const { progress } = useProgress();
   const [open, setOpen] = useState<string | null>(null);
   const [theory, setTheory] = useState<string | null>(null);
@@ -20,8 +22,8 @@ export default function TopicsScreen() {
 
   return (
     <Screen>
-      <H1>Темы</H1>
-      <Body muted>{L10.topics.length} тем программы Financial Accounting, сгруппированы по разделам A–H.</Body>
+      <H1>{tx('Темы', 'Mavzular', 'Topics')}</H1>
+      <Body muted>{tx(`${L10.topics.length} тем программы Financial Accounting, сгруппированы по разделам A–H.`, `Financial Accounting dasturining ${L10.topics.length} ta mavzusi, A–H bo‘limlari bo‘yicha.`, `${L10.topics.length} Financial Accounting topics, grouped into sections A–H.`)}</Body>
       {areas.map((a) => (
         <View key={a} style={{ gap: 8 }}>
           <Label>
@@ -41,23 +43,23 @@ export default function TopicsScreen() {
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={{ color: c.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{s.readiness}%</Text>
-                    {s.mistakes > 0 && <Text style={{ color: c.bad, fontSize: 12 }}>ошибок: {s.mistakes}</Text>}
+                    {s.mistakes > 0 && <Text style={{ color: c.bad, fontSize: 12 }}>{tx('ошибок', 'xatolar', 'mistakes')}: {s.mistakes}</Text>}
                   </View>
                 </Pressable>
                 {isOpen && (
                   <View style={{ gap: 10, marginTop: 6 }}>
                     <Body muted>
-                      Отвечено {s.seen} из {s.total} вопросов, точность {s.att ? Math.round((s.ok / s.att) * 100) : 0}%.
+                      {tx(`Отвечено ${s.seen} из ${s.total} вопросов, точность`, `${s.total} ta savoldan ${s.seen} tasiga javob, aniqlik`, `Answered ${s.seen} of ${s.total} questions, accuracy`)} {s.att ? Math.round((s.ok / s.att) * 100) : 0}%.
                     </Body>
                     <View style={styles.levels}>
                       {LEVELS.slice(0, 3).map((L) => (
                         <View key={L.n} style={{ flexGrow: 1, flexBasis: 90 }}>
-                          <Button kind="secondary" title={L.name} onPress={() => router.push(`/practice?mode=topic&tid=${t.id}&L=${L.n}`)} />
+                          <Button kind="secondary" title={lang === 'en' ? L.en : lang === 'uz' ? ({ 1: 'Oson', 2: 'O‘rta', 3: 'Qiyin', 4: 'Imtihon' } as Record<number, string>)[L.n] : L.name} onPress={() => router.push(`/practice?mode=topic&tid=${t.id}&L=${L.n}`)} />
                         </View>
                       ))}
                     </View>
                     {!!t.theory && (
-                      <Button kind="secondary" title={theory === t.id ? 'Скрыть теорию' : 'Теория'} onPress={() => setTheory(theory === t.id ? null : t.id)} />
+                      <Button kind="secondary" title={theory === t.id ? tx('Скрыть теорию', 'Nazariyani yashirish', 'Hide theory') : tx('Теория', 'Nazariya', 'Theory')} onPress={() => setTheory(theory === t.id ? null : t.id)} />
                     )}
                     {theory === t.id && <RichText html={t.theory} size={15} />}
                   </View>

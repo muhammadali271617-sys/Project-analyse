@@ -28,22 +28,27 @@ export const DEFAULT_ROUTINE: Routine = {
 type Slot = { h: number; m: number; title: string; body: string; url: string; kind: 'quick' | 'mission' | 'audio' };
 
 /** The day plan: commute (audio / short quiz), quizzes through free work time, the evening mission after dinner. */
-export function daySlots(r: Routine, p: Progress): Slot[] {
+export function daySlots(r: Routine, p: Progress, lang = 'ru'): Slot[] {
+  const tx = (ru: string, uz: string, en: string) => (lang === 'uz' ? uz : lang === 'en' ? en : ru);
   const weak = weakTopics(p, 1)[0]?.t;
   const mission = p.mission ? topicById(p.mission.tid) : undefined;
   const out: Slot[] = [];
   if (r.commute > 0 && r.audio !== 'evening' && r.audio !== 'none')
-    out.push({ h: r.wake + 1, m: 0, kind: 'audio', title: 'Дорога на работу', body: 'Включите короткий урок или 5 вопросов в дороге.', url: '/practice?mode=quick' });
+    out.push({ h: r.wake + 1, m: 0, kind: 'audio', title: tx('Дорога на работу', 'Ishga yo‘l', 'Commute'), body: tx('Включите короткий урок или 5 вопросов в дороге.', 'Yo‘lda qisqa dars yoki 5 ta savolni yoqing.', 'Play a short lesson or 5 questions on the way.'), url: '/practice?mode=quick' });
   for (let h = r.workFrom + 1; h < r.workTo; h += Math.max(1, r.every))
     out.push({
-      h, m: 0, kind: 'quick', title: 'Quick Quiz · 3 минуты',
-      body: weak ? `Есть 3 свободные минуты? 5 вопросов, начнём с темы ${weak.en}.` : 'Есть 3 свободные минуты? Ответьте на 5 вопросов.',
+      h, m: 0, kind: 'quick', title: tx('Quick Quiz · 3 минуты', 'Quick Quiz · 3 daqiqa', 'Quick Quiz · 3 minutes'),
+      body: weak
+        ? tx(`Есть 3 свободные минуты? 5 вопросов, начнём с темы ${weak.en}.`, `3 daqiqa bo‘shmisiz? 5 ta savol, ${weak.en} mavzusidan boshlaymiz.`, `Got 3 free minutes? 5 questions, starting with ${weak.en}.`)
+        : tx('Есть 3 свободные минуты? Ответьте на 5 вопросов.', '3 daqiqa bo‘shmisiz? 5 ta savolga javob bering.', 'Got 3 free minutes? Answer 5 questions.'),
       url: '/practice?mode=quick',
     });
   const eve = Math.max(r.dinner + 1, Math.min(r.screen, r.sleep - 1));
   out.push({
-    h: eve, m: 30, kind: 'mission', title: 'Вечерний вызов',
-    body: mission ? `Сегодняшняя миссия: 10 вопросов по теме ${mission.en}.` : 'Ваша миссия на сегодня ждёт.',
+    h: eve, m: 30, kind: 'mission', title: tx('Вечерний вызов', 'Kechki chaqiriq', 'Evening challenge'),
+    body: mission
+      ? tx(`Сегодняшняя миссия: 10 вопросов по теме ${mission.en}.`, `Bugungi missiya: ${mission.en} mavzusi bo‘yicha 10 ta savol.`, `Today’s mission: 10 questions on ${mission.en}.`)
+      : tx('Ваша миссия на сегодня ждёт.', 'Bugungi missiyangiz kutmoqda.', 'Your mission for today is waiting.'),
     url: '/practice?mode=mission',
   });
   return out.filter((s) => s.h < r.sleep && s.h >= r.wake);
@@ -52,13 +57,13 @@ export function daySlots(r: Routine, p: Progress): Slot[] {
 const MIN = 60_000;
 
 /** Rebuilds the next 7 days of reminders. Safe to call often. */
-export async function scheduleReminders(r: Routine | undefined, p: Progress, now = Date.now()) {
+export async function scheduleReminders(r: Routine | undefined, p: Progress, now = Date.now(), lang = 'ru') {
   if (Platform.OS === 'web') return;
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (!r?.enabled) return;
   const lastActive = Math.max(0, ...Object.values(p.ans).map((a) => a.last));
   const missionComplete = !!p.mission && p.mission.day === dayKey(now) && missionDone(p, p.mission) >= p.mission.target;
-  const slots = daySlots(r, p);
+  const slots = daySlots(r, p, lang);
   let n = 0;
   for (let d = 0; d < 7 && n < 60; d++) {
     const day = new Date(now);

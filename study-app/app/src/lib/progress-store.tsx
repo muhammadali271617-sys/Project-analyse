@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import type { Question } from './engine';
 import { dayKey, emptyProgress, mergeProgress, pickMission, recordAnswer, type ExamResult, type Progress } from './progress';
+import { useI18n } from './i18n';
 import { scheduleReminders, type Routine } from './routine';
 import { listBackups, loadProgress, logAttempt, makeBackup, readBackup, saveProgress, type Backup } from './storage';
 
@@ -53,11 +54,12 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   // Напоминания перестраиваются после занятий и смены распорядка (через 5 с, чтобы не дёргать на каждом ответе).
   const remindTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { lang } = useI18n();
   useEffect(() => {
     if (!loaded || !progress.routine) return;
     if (remindTimer.current) clearTimeout(remindTimer.current);
-    remindTimer.current = setTimeout(() => scheduleReminders(progress.routine, progress).catch(() => {}), 5000);
-  }, [loaded, progress]);
+    remindTimer.current = setTimeout(() => scheduleReminders(progress.routine, progress, Date.now(), lang).catch(() => {}), 5000);
+  }, [loaded, progress, lang]);
 
   // Автосохранение: каждое изменение записывается через 300 мс, кнопки «Сохранить» нет.
   useEffect(() => {

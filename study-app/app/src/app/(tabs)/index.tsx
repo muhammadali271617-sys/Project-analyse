@@ -14,7 +14,7 @@ import { useProgress } from '@/lib/progress-store';
 export default function TodayScreen() {
   const L10 = useTopics();
   const c = useTheme();
-  const { t, days } = useI18n();
+  const { t, days, tx } = useI18n();
   const { progress, loaded } = useProgress();
   const due = dueMistakes(progress).length;
   const streak = dayStreak(progress);
@@ -100,17 +100,17 @@ export default function TodayScreen() {
 
       {MINI_EXAMS.length > 0 && (
         <Card>
-          <H2>Мини-экзамены</H2>
-          <Body muted>{MINI_EXAMS.length} коротких экзаменов на время: по теме, по разделу или микс.</Body>
-          <Button kind="secondary" title="Выбрать" onPress={() => router.push('/minis')} />
+          <H2>{tx('Мини-экзамены', 'Mini-imtihonlar', 'Mini exams')}</H2>
+          <Body muted>{tx(`${MINI_EXAMS.length} коротких экзаменов на время: по теме, по разделу или микс.`, `${MINI_EXAMS.length} ta qisqa vaqtli imtihon: mavzu, bo‘lim yoki aralash.`, `${MINI_EXAMS.length} short timed exams: by topic, by section or mixed.`)}</Body>
+          <Button kind="secondary" title={tx('Выбрать', 'Tanlash', 'Choose')} onPress={() => router.push('/minis')} />
         </Card>
       )}
 
       {CARDS.length > 0 && (
         <Card>
-          <H2>Карточки</H2>
-          <Body muted>{CARDS.length} карточек: термин на одной стороне, объяснение на другой. Знакомые возвращаются реже.</Body>
-          <Button kind="secondary" title="Повторить карточки" onPress={() => router.push('/cards')} />
+          <H2>{tx('Карточки', 'Kartochkalar', 'Flashcards')}</H2>
+          <Body muted>{tx(`${CARDS.length} карточек: термин на одной стороне, объяснение на другой. Знакомые возвращаются реже.`, `${CARDS.length} ta kartochka: bir tomonda atama, boshqasida izoh. Tanishlari kamroq qaytadi.`, `${CARDS.length} cards: a term on one side, the explanation on the other. Known ones come back less often.`)}</Body>
+          <Button kind="secondary" title={tx('Повторить карточки', 'Kartochkalarni takrorlash', 'Review cards')} onPress={() => router.push('/cards')} />
         </Card>
       )}
 

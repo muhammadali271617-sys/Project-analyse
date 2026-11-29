@@ -185,7 +185,7 @@ function deviceLang(): Lang {
   }
 }
 
-type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (k: Key, vars?: Record<string, string | number>) => string; days: (n: number) => string };
+type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (k: Key, vars?: Record<string, string | number>) => string; days: (n: number) => string; tx: (r: string, u: string, e: string) => string };
 const I18n = createContext<Ctx | null>(null);
 
 export function LangProvider({ children }: { children: ReactNode }) {
@@ -206,7 +206,9 @@ export function LangProvider({ children }: { children: ReactNode }) {
     (n: number) => (lang === 'ru' ? `${n} ${plural(n, 'день', 'дня', 'дней')}` : lang === 'uz' ? `${n} kun` : `${n} ${n === 1 ? 'day' : 'days'}`),
     [lang],
   );
-  const value = useMemo(() => ({ lang, setLang, t, days }), [lang, setLang, t, days]);
+  /** Inline three-language text for strings that are used once: tx('Русский', 'O‘zbekcha', 'English'). */
+  const tx = useCallback((r: string, u: string, e: string) => (lang === 'uz' ? u : lang === 'en' ? e : r), [lang]);
+  const value = useMemo(() => ({ lang, setLang, t, days, tx }), [lang, setLang, t, days, tx]);
   return <I18n.Provider value={value}>{children}</I18n.Provider>;
 }
 

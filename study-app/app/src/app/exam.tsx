@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useI18n } from '@/lib/i18n';
 import { QuestionView } from '@/components/question-view';
 import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
@@ -17,6 +18,7 @@ type Mark = { id: string; got: number; max: number; b: boolean };
 export default function ExamScreen() {
   const L10 = useTopics();
   const c = useTheme();
+  const { tx } = useI18n();
   const { answer, saveExam } = useProgress();
   const { mini: miniId } = useLocalSearchParams<{ mini?: string }>();
   const mini = MINI_EXAMS.find((m) => m.id === miniId);
@@ -65,21 +67,21 @@ export default function ExamScreen() {
     return (
       <Screen tabs={false}>
         <Pressable onPress={exit} hitSlop={12}>
-          <Text style={{ color: c.accent, fontWeight: '700', fontSize: 16 }}>← Выйти</Text>
+          <Text style={{ color: c.accent, fontWeight: '700', fontSize: 16 }}>{tx('← Выйти', '← Chiqish', '← Exit')}</Text>
         </Pressable>
-        <H1>{mini ? mini.title : 'Пробный экзамен'}</H1>
+        <H1>{mini ? mini.title : tx('Пробный экзамен', 'Sinov imtihoni', 'Mock exam')}</H1>
         <Card>
           {mini ? (
-            <Body>{ids.length} вопросов, {mini.minutes} минут. Темы: {mini.tids.map((t) => L10.topic(t)?.name).join(', ')}.</Body>
+            <Body>{tx(`${ids.length} вопросов, ${mini.minutes} минут. Темы`, `${ids.length} ta savol, ${mini.minutes} daqiqa. Mavzular`, `${ids.length} questions, ${mini.minutes} minutes. Topics`)}: {mini.tids.map((t) => L10.topic(t)?.name).join(', ')}.</Body>
           ) : (
             <>
-              <Body>Section A: 35 вопросов по 2 балла.</Body>
-              <Body>Section B: консолидация (15 баллов) и отчётность одной компании (15 баллов).</Body>
+              <Body>{tx('Section A: 35 вопросов по 2 балла.', 'Section A: 35 ta savol, har biri 2 ball.', 'Section A: 35 questions, 2 marks each.')}</Body>
+              <Body>{tx('Section B: консолидация (15 баллов) и отчётность одной компании (15 баллов).', 'Section B: konsolidatsiya (15 ball) va bitta kompaniya hisoboti (15 ball).', 'Section B: consolidation (15 marks) and single-entity accounts (15 marks).')}</Body>
             </>
           )}
-          <Body>{mini ? 'Подсказок' : 'Время 2 часа, проходной балл 50%. Подсказок'} и проверки по ходу нет, итог в конце.</Body>
+          <Body>{mini ? '' : tx('Время 2 часа, проходной балл 50%. ', 'Vaqt 2 soat, o‘tish bali 50%. ', 'Time 2 hours, pass mark 50%. ')}{tx('Подсказок и проверки по ходу нет, итог в конце.', 'Maslahat va oraliq tekshiruv yo‘q, natija oxirida.', 'No hints or checking along the way, the result is at the end.')}</Body>
           <Button
-            title="Начать экзамен"
+            title={tx('Начать экзамен', 'Imtihonni boshlash', 'Start exam')}
             onPress={() => {
               t0.current = Date.now();
               setNow(Date.now());
@@ -94,17 +96,17 @@ export default function ExamScreen() {
     return (
       <Screen tabs={false}>
         <H1>{res.pct}%</H1>
-        <Body>{res.pct >= exam.passMark ? 'Экзамен сдан. Отличная работа.' : 'Пока ниже 50%. Ошибки ушли на повтор, следующий пробник будет лучше.'}</Body>
+        <Body>{res.pct >= exam.passMark ? tx('Экзамен сдан. Отличная работа.', 'Imtihon topshirildi. Ajoyib ish.', 'Exam passed. Great work.') : tx('Пока ниже 50%. Ошибки ушли на повтор, следующий пробник будет лучше.', 'Hozircha 50% dan past. Xatolar takrorga yuborildi, keyingi sinov yaxshiroq bo‘ladi.', 'Below 50% for now. Mistakes went to review, the next mock will be better.')}</Body>
         <Card style={mini ? { display: 'none' } : undefined}>
           <Label>Section A</Label>
           <Text style={{ color: c.text, fontSize: 20, fontWeight: '800' }}>{res.a} / 70</Text>
           <Label>Section B</Label>
           <Text style={{ color: c.text, fontSize: 20, fontWeight: '800' }}>{res.b} / 30</Text>
-          <Body muted>Отвечено {marks.length} из {ids.length}.</Body>
+          <Body muted>{tx(`Отвечено ${marks.length} из ${ids.length}.`, `${ids.length} tadan ${marks.length} tasiga javob berildi.`, `Answered ${marks.length} of ${ids.length}.`)}</Body>
         </Card>
         {res.weak.length > 0 && (
           <Card>
-            <H2>Где больше всего ошибок</H2>
+            <H2>{tx('Где больше всего ошибок', 'Eng ko‘p xato qayerda', 'Where most mistakes are')}</H2>
             {res.weak.map(([tid, n]) => (
               <Body key={tid}>
                 {L10.topic(tid)?.icon} {L10.topic(tid)?.name}: {n}
@@ -112,7 +114,7 @@ export default function ExamScreen() {
             ))}
           </Card>
         )}
-        <Button title="На главную" onPress={() => router.replace('/')} />
+        <Button title={tx('На главную', 'Bosh sahifaga', 'Home')} onPress={() => router.replace('/')} />
       </Screen>
     );
 
@@ -123,7 +125,7 @@ export default function ExamScreen() {
     <Screen tabs={false}>
       <View style={styles.top}>
         <Pressable onPress={() => setFinished(true)} hitSlop={12}>
-          <Text style={{ color: c.accent, fontWeight: '700', fontSize: 16 }}>Завершить</Text>
+          <Text style={{ color: c.accent, fontWeight: '700', fontSize: 16 }}>{tx('Завершить', 'Yakunlash', 'Finish')}</Text>
         </Pressable>
         <Text style={{ color: left < 600 ? c.bad : c.textSecondary, fontVariant: ['tabular-nums'], fontWeight: '700' }}>
           {Math.floor(mm / 60)}:{String(mm % 60).padStart(2, '0')}:{String(left % 60).padStart(2, '0')}

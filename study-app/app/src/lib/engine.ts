@@ -46,7 +46,7 @@ export const AREAS: Record<string, string> = {
   G: 'Консолидация',
   H: 'Интерпретация',
 };
-export const LEVELS: { n: number; name: string; size: number }[] = E.LEVELS;
+export const LEVELS: { n: number; name: string; en: string; size: number }[] = E.LEVELS;
 
 export const getQ = (tid: string, L: number, i: number): Question => E.getQ(tid, L, i);
 export const poolSize = (tid: string, L: number): number => E.pool(tid, L).length;
