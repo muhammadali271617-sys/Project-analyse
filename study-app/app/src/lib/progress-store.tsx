@@ -19,6 +19,8 @@ type Store = {
   reset: () => void; // takes a backup first
   saveExam: (e: ExamResult) => void;
   setRoutine: (r: Routine) => void;
+  /** Merges progress from the cloud into the local copy and returns the merged result. */
+  mergeIn: (remote: Progress) => Progress;
   backups: () => Promise<Backup[]>;
   restore: (id: number) => Promise<boolean>; // takes a backup of the current state first
 };
@@ -101,6 +103,16 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   const setRoutine = useCallback((r: Routine) => setProgress((p) => ({ ...p, routine: r, updatedAt: Date.now() })), []);
 
+  const mergeIn = useCallback((remote: Progress) => {
+    const merged = mergeProgress(current.current, { ...emptyProgress(), ...remote });
+    const same = JSON.stringify({ ...merged, updatedAt: 0 }) === JSON.stringify({ ...current.current, updatedAt: 0 });
+    if (!same) {
+      current.current = merged;
+      setProgress(merged);
+    }
+    return same ? current.current : merged;
+  }, []);
+
   const backups = useCallback(() => listBackups(), []);
   const restore = useCallback(async (id: number) => {
     const p = await readBackup(id);
@@ -111,8 +123,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, setRoutine, backups, restore }),
-    [progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, setRoutine, backups, restore],
+    () => ({ progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, setRoutine, mergeIn, backups, restore }),
+    [progress, loaded, saveState, answer, importJson, exportJson, reset, saveExam, setRoutine, mergeIn, backups, restore],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

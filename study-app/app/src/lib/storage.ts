@@ -39,3 +39,7 @@ export async function readBackup(id: number): Promise<Progress | null> {
   const b = (await readAll()).find((x) => x.id === id);
   return b ? JSON.parse(b.data) : null;
 }
+
+export type PendingAttempt = { id: number; qid: string; ok: number; sure: number | null; at: number };
+export const pendingAttempts = async (_limit = 500): Promise<PendingAttempt[]> => [];
+export const markSynced = async (_ids: number[]): Promise<void> => {};

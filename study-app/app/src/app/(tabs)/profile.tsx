@@ -9,6 +9,7 @@ import { plural } from '@/lib/format';
 import { dayStreak, predictedScore, topicStats, unseenCount } from '@/lib/progress';
 import { LANGS, useI18n } from '@/lib/i18n';
 import { useProgress } from '@/lib/progress-store';
+import { useSync } from '@/lib/sync';
 import type { Backup } from '@/lib/storage';
 
 export default function ProfileScreen() {
@@ -19,6 +20,7 @@ export default function ProfileScreen() {
   const [msg, setMsg] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
   const { lang, setLang, t } = useI18n();
+  const sync = useSync();
   const [list, setList] = useState<Backup[]>([]);
   useEffect(() => {
     backups().then(setList).catch(() => {});
@@ -86,9 +88,14 @@ export default function ProfileScreen() {
       <Card>
         <H2>Синхронизация</H2>
         <Body muted>
-          Скоро здесь появится вход в аккаунт и общий прогресс телефона и ноутбука. Пока прогресс можно перенести вручную: загруженный
-          прогресс объединяется с текущим, ничего не стирается.
+          {!sync.enabled
+            ? 'Облако подключается. Пока прогресс можно перенести вручную: загруженный прогресс объединяется с текущим, ничего не стирается.'
+            : sync.session
+              ? `Аккаунт ${sync.session.user.email}: прогресс общий для телефона и ноутбука.`
+              : 'Войдите, чтобы прогресс был общим на телефоне и ноутбуке.'}
         </Body>
+        {sync.enabled && <Button title={sync.session ? 'Аккаунт' : 'Войти или создать аккаунт'} onPress={() => router.push('/account')} />}
+        <Label>Вручную</Label>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
             <Button kind="secondary" title="Выгрузить" onPress={() => setMode(mode === 'export' ? 'none' : 'export')} />

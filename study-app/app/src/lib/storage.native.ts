@@ -62,3 +62,14 @@ export async function readBackup(id: number): Promise<Progress | null> {
   const row = await (await db()).getFirstAsync<{ data: string }>('SELECT data FROM backups WHERE id = ?', id);
   return row ? JSON.parse(row.data) : null;
 }
+
+export type PendingAttempt = { id: number; qid: string; ok: number; sure: number | null; at: number };
+
+export async function pendingAttempts(limit = 500): Promise<PendingAttempt[]> {
+  return (await db()).getAllAsync<PendingAttempt>("SELECT id, qid, ok, sure, at FROM attempts WHERE sync = 'pending' ORDER BY id LIMIT ?", limit);
+}
+
+export async function markSynced(ids: number[]): Promise<void> {
+  if (!ids.length) return;
+  await (await db()).runAsync(`UPDATE attempts SET sync = 'synced' WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids);
+}
