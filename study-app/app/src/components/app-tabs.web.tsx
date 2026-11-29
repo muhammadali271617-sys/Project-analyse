@@ -1,3 +1,4 @@
+import { useI18n } from '@/lib/i18n';
 import {
   Tabs,
   TabList,
@@ -14,22 +15,23 @@ import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 export default function AppTabs() {
+  const { t } = useI18n();
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <CustomTabList>
           <TabTrigger name="index" href="/" asChild>
-            <TabButton>Сегодня</TabButton>
+            <TabButton>{t('tab.today')}</TabButton>
           </TabTrigger>
           <TabTrigger name="topics" href="/topics" asChild>
-            <TabButton>Темы</TabButton>
+            <TabButton>{t('tab.topics')}</TabButton>
           </TabTrigger>
           <TabTrigger name="listen" href="/listen" asChild>
-            <TabButton>Слушать</TabButton>
+            <TabButton>{t('tab.listen')}</TabButton>
           </TabTrigger>
           <TabTrigger name="profile" href="/profile" asChild>
-            <TabButton>Прогресс</TabButton>
+            <TabButton>{t('tab.progress')}</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>

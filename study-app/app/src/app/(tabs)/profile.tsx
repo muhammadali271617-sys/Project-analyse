@@ -6,6 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { TOPICS } from '@/lib/engine';
 import { plural } from '@/lib/format';
 import { dayStreak, predictedScore, topicStats, unseenCount } from '@/lib/progress';
+import { LANGS, useI18n } from '@/lib/i18n';
 import { useProgress } from '@/lib/progress-store';
 import type { Backup } from '@/lib/storage';
 
@@ -16,6 +17,7 @@ export default function ProfileScreen() {
   const [paste, setPaste] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
+  const { lang, setLang, t } = useI18n();
   const [list, setList] = useState<Backup[]>([]);
   useEffect(() => {
     backups().then(setList).catch(() => {});
@@ -60,6 +62,18 @@ export default function ProfileScreen() {
             </View>
           );
         })}
+      </Card>
+
+      <Card>
+        <H2>{t('lang.title')}</H2>
+        <View style={styles.row}>
+          {LANGS.map((l) => (
+            <View key={l.id} style={{ flex: 1 }}>
+              <Button kind={lang === l.id ? 'primary' : 'secondary'} title={l.name} onPress={() => setLang(l.id)} />
+            </View>
+          ))}
+        </View>
+        <Body muted>{t('lang.note')}</Body>
       </Card>
 
       <Card>

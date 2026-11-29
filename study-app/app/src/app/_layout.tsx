@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { LangProvider } from '@/lib/i18n';
 import { ProgressProvider } from '@/lib/progress-store';
 
 SplashScreen.preventAutoHideAsync();
@@ -14,12 +15,15 @@ export default function RootLayout() {
   }, []);
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <LangProvider>
       <ProgressProvider>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="practice" options={{ presentation: 'card' }} />
+          <Stack.Screen name="reference" options={{ presentation: 'card' }} />
         </Stack>
       </ProgressProvider>
+      </LangProvider>
     </ThemeProvider>
   );
 }

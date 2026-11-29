@@ -1,73 +1,97 @@
+// ACCA Daily Routine: one clear goal on top, then short options. No endless lists on the home screen.
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { UpdateBanner } from '@/components/update-banner';
 import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
-import { dayStreak, dueMistakes, predictedScore, unseenCount, weakTopics } from '@/lib/progress';
-import { plural } from '@/lib/format';
+import { FORMULAS, GLOSSARY, topicById } from '@/lib/engine';
+import { useI18n } from '@/lib/i18n';
+import { dayStreak, dueMistakes, missionDone, predictedScore, unseenCount } from '@/lib/progress';
 import { useProgress } from '@/lib/progress-store';
-import { UpdateBanner } from '@/components/update-banner';
 
 export default function TodayScreen() {
   const c = useTheme();
+  const { t, days, lang } = useI18n();
   const { progress, loaded } = useProgress();
   const due = dueMistakes(progress).length;
-  const weak = weakTopics(progress);
   const streak = dayStreak(progress);
   const score = predictedScore(progress);
   const left = unseenCount(progress);
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
+  const greeting = t(hour < 12 ? 'greet.morning' : hour < 18 ? 'greet.day' : 'greet.evening');
+
+  const m = progress.mission;
+  const topic = m ? topicById(m.tid) : undefined;
+  const done = m ? Math.min(missionDone(progress, m), m.target) : 0;
+  const complete = !!m && done >= m.target;
 
   return (
     <Screen>
       <UpdateBanner />
       <View style={styles.head}>
         <Label>{greeting}</Label>
-        <H1>Сегодня</H1>
+        <H1>{t('home.title')}</H1>
       </View>
 
       <Card tone="accent">
-        <Text style={[styles.heroTitle, { color: c.onAccent }]}>Сессия на 15–20 минут</Text>
-        <Text style={[styles.heroText, { color: c.onAccent }]}>
-          {due ? `${due} ${plural(due, 'ошибка', 'ошибки', 'ошибок')} на повтор, ` : ''}
-          {weak[0] ? `слабая тема «${weak[0].t.name}» и ` : ''}новые вопросы вперемешку.
-        </Text>
-        <Button kind="onAccent" title={loaded ? 'Начать' : 'Загрузка…'} disabled={!loaded} onPress={() => router.push('/practice?mode=today')} />
+        <Text style={[styles.kicker, { color: c.onAccent }]}>{t(hour >= 18 ? 'mission.evening' : 'mission.day')}</Text>
+        {complete ? (
+          <>
+            <Text style={[styles.heroTitle, { color: c.onAccent }]}>✓ {t('mission.done')}</Text>
+            <Text style={[styles.heroText, { color: c.onAccent }]}>{t('mission.doneText')}</Text>
+          </>
+        ) : (
+          <>
+            <Text style={[styles.heroTitle, { color: c.onAccent }]}>
+              {topic ? t('mission.goal', { n: m!.target, topic: `${topic.icon} ${lang === 'ru' ? topic.name : topic.en}` }) : '…'}
+            </Text>
+            {m && <Bar value={(done / m.target) * 100} />}
+            <Text style={[styles.heroText, { color: c.onAccent }]}>{m ? t('mission.progress', { done, n: m.target }) : ''}</Text>
+            <Button
+              kind="onAccent"
+              title={done ? t('mission.continue') : t('mission.start')}
+              disabled={!loaded || !m}
+              onPress={() => router.push('/practice?mode=mission')}
+            />
+          </>
+        )}
       </Card>
 
       <View style={styles.stats}>
-        <Stat label="Серия" value={`${streak} ${plural(streak, 'день', 'дня', 'дней')}`} />
-        <Stat label="Прогноз балла" value={score === null ? '—' : `${score}%`} note={score === null ? 'после 30 ответов' : score >= 50 ? 'проход 50%' : 'нужно 50%'} />
-        <Stat label="Очки" value={String(progress.xp)} />
+        <Stat label={t('stat.streak')} value={days(streak)} />
+        <Stat label={t('stat.score')} value={score === null ? '—' : `${score}%`} note={score === null ? t('stat.scoreLater') : undefined} />
+        <Stat label={t('stat.xp')} value={String(progress.xp)} />
       </View>
 
       <Card>
-        <H2>Перерыв на 3 минуты</H2>
-        <Body muted>5 вопросов из разных тем. Можно бросить в любой момент, прогресс сохраняется сам.</Body>
-        <Button kind="secondary" title="5 вопросов" onPress={() => router.push('/practice?mode=quick')} />
+        <H2>{t('quick.title')}</H2>
+        <Body muted>{t('quick.text')}</Body>
+        <Button kind="secondary" title={t('quick.button')} onPress={() => router.push('/practice?mode=quick')} />
       </Card>
 
-      {weak.length > 0 && (
-        <Card>
-          <H2>Слабые темы</H2>
-          {weak.map(({ t, s }) => (
-            <Pressable key={t.id} onPress={() => router.push(`/practice?mode=topic&tid=${t.id}&L=1`)} style={styles.weak}>
-              <Text style={styles.icon}>{t.icon}</Text>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ color: c.text, fontWeight: '600' }}>{t.name}</Text>
-                <Bar value={s.readiness} />
-              </View>
-              <Text style={{ color: c.textSecondary, fontVariant: ['tabular-nums'] }}>{s.readiness}%</Text>
-            </Pressable>
-          ))}
-        </Card>
-      )}
+      <Card>
+        <H2>{t('replay.title')}</H2>
+        <Body muted>{due ? t('replay.text', { n: due }) : t('replay.none')}</Body>
+        {due > 0 && <Button kind="secondary" title={t('replay.button')} onPress={() => router.push('/practice?mode=replay')} />}
+      </Card>
+
+      <Card>
+        <H2>{t('session.title')}</H2>
+        <Body muted>{t('session.text')}</Body>
+        <Button kind="secondary" title={t('mission.start')} onPress={() => router.push('/practice?mode=today')} />
+      </Card>
+
+      <Card>
+        <H2>{t('ref.title')}</H2>
+        <Body muted>{t('ref.text', { f: FORMULAS.length, g: GLOSSARY.length })}</Body>
+        <Button kind="secondary" title={t('ref.title')} onPress={() => router.push('/reference')} />
+      </Card>
 
       {left < 30 && (
         <Card style={{ borderColor: c.warn, borderWidth: 1.5 }}>
-          <H2>Загрузите новую базу тестов</H2>
-          <Body>Новых вопросов осталось {left}. Попросите новый пакет и загрузите его во вкладке «Прогресс».</Body>
+          <H2>{t('newbase.title')}</H2>
+          <Body>{t('newbase.text', { n: left })}</Body>
         </Card>
       )}
     </Screen>
@@ -87,11 +111,10 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
 
 const styles = StyleSheet.create({
   head: { gap: 2, marginTop: 8 },
-  heroTitle: { fontSize: 22, fontWeight: '800' },
+  kicker: { fontSize: 13, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', opacity: 0.85 },
+  heroTitle: { fontSize: 22, fontWeight: '800', lineHeight: 28 },
   heroText: { fontSize: 15, lineHeight: 22, opacity: 0.92, marginBottom: 6 },
   stats: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
   stat: { flexGrow: 1, flexBasis: 100, borderRadius: 16, padding: 14, borderWidth: StyleSheet.hairlineWidth, gap: 2 },
   statValue: { fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  weak: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
-  icon: { fontSize: 22 },
 });

@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { QuestionView } from '@/components/question-view';
 import { Bar, Body, Button, Card, H1, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { topicById } from '@/lib/engine';
-import { buildToday, buildTopic, questionFromId } from '@/lib/progress';
+import { useI18n } from '@/lib/i18n';
+import { buildToday, buildTopic, dueMistakes, levelFor, missionDone, questionFromId, topicStats } from '@/lib/progress';
 import { useProgress } from '@/lib/progress-store';
 
 export default function PracticeScreen() {
@@ -15,18 +16,34 @@ export default function PracticeScreen() {
   const { progress, answer, loaded } = useProgress();
   const [pos, setPos] = useState(0);
   const [right, setRight] = useState(0);
+  const { t } = useI18n();
+  const start = useRef<number | null>(null);
 
   // The list is fixed when the session opens, so answering does not reshuffle it.
   const ids = useMemo(() => {
     if (!loaded) return [];
     if (params.mode === 'topic' && params.tid) return buildTopic(progress, params.tid, Number(params.L ?? 1));
+    const m = progress.mission;
+    if (params.mode === 'mission' && m) {
+      start.current = topicStats(progress, m.tid).readiness;
+      return buildTopic(progress, m.tid, levelFor(progress, m.tid), Math.max(m.target - missionDone(progress, m), 5));
+    }
+    if (params.mode === 'replay') return dueMistakes(progress).slice(0, 15);
+    if (params.mode === 'topic' && params.tid) start.current = topicStats(progress, params.tid).readiness;
     const today = buildToday(progress);
     return params.mode === 'quick' ? today.slice(0, 5) : today;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, params.mode, params.tid, params.L]);
 
+  const focusTid = params.mode === 'mission' ? progress.mission?.tid : params.mode === 'topic' ? params.tid : undefined;
   const title =
-    params.mode === 'topic' ? topicById(params.tid ?? '')?.name ?? 'Тема' : params.mode === 'quick' ? 'Перерыв на 3 минуты' : 'Сессия дня';
+    params.mode === 'topic' || params.mode === 'mission'
+      ? topicById(focusTid ?? '')?.name ?? 'Тема'
+      : params.mode === 'quick'
+        ? t('quick.title')
+        : params.mode === 'replay'
+          ? t('replay.title')
+          : t('session.title');
   const done = ids.length > 0 && pos >= ids.length;
   const q = !done && ids[pos] ? questionFromId(ids[pos]) : null;
 
@@ -34,7 +51,7 @@ export default function PracticeScreen() {
     <Screen tabs={false}>
       <View style={styles.top}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" hitSlop={12}>
-          <Text style={{ color: c.accent, fontWeight: '700', fontSize: 16 }}>← Выйти</Text>
+          <Text style={{ color: c.accent, fontWeight: '700', fontSize: 16 }}>{t('back')}</Text>
         </Pressable>
         <Text style={{ color: c.textSecondary, fontVariant: ['tabular-nums'] }}>
           {Math.min(pos + 1, ids.length)} / {ids.length}
@@ -71,6 +88,9 @@ export default function PracticeScreen() {
               ? 'Отличный результат. Ошибки вернутся на повтор в нужный день.'
               : 'Ошибки сохранены и вернутся на повтор завтра с новыми цифрами.'}
           </Body>
+          {focusTid && start.current !== null && (
+            <Body>{t('result.ready', { a: start.current, b: topicStats(progress, focusTid).readiness })}</Body>
+          )}
           <Button title="На главную" onPress={() => router.replace('/')} />
         </Card>
       )}

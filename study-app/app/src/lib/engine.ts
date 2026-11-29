@@ -54,3 +54,8 @@ export const scoreQ = (q: Question, resp: Response | undefined): { ok: boolean; 
   E.scoreQ(q, resp);
 export const ansText = (q: Question): string => E.ansText(q);
 export const topicById = (id: string): Topic | undefined => TOPICS.find((t) => t.id === id);
+
+/** [English term, Russian term, explanation] */
+export const GLOSSARY: [string, string, string][] = E.GLOSSARY as [string, string, string][];
+/** [name, formula] */
+export const FORMULAS: [string, string][] = E.FORMULAS as [string, string][];

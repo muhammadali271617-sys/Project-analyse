@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Question } from './engine';
-import { emptyProgress, mergeProgress, recordAnswer, type Progress } from './progress';
+import { dayKey, emptyProgress, mergeProgress, pickMission, recordAnswer, type Progress } from './progress';
 import { listBackups, loadProgress, logAttempt, makeBackup, readBackup, saveProgress, type Backup } from './storage';
 
 const DAY = 24 * 3600 * 1000;
@@ -40,6 +40,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       .catch(() => setSaveState('error'))
       .finally(() => setLoaded(true));
   }, []);
+
+  // Миссия дня выбирается один раз в день (после загрузки или при смене даты).
+  useEffect(() => {
+    if (loaded && progress.mission?.day !== dayKey(Date.now())) setProgress((p) => ({ ...p, mission: pickMission(p) }));
+  }, [loaded, progress.mission?.day]);
 
   // Автосохранение: каждое изменение записывается через 300 мс, кнопки «Сохранить» нет.
   useEffect(() => {

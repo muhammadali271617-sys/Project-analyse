@@ -1,0 +1,184 @@
+// Interface languages: Russian, Uzbek (Latin), English. Screens call t('key'); missing keys fall back to Russian.
+// English accounting terms (topic names, Trade receivables…) stay as they are in every language.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+import { plural } from './format';
+
+export type Lang = 'ru' | 'uz' | 'en';
+export const LANGS: { id: Lang; name: string }[] = [
+  { id: 'ru', name: 'Русский' },
+  { id: 'uz', name: "O'zbekcha" },
+  { id: 'en', name: 'English' },
+];
+
+const ru = {
+  'tab.today': 'Сегодня',
+  'tab.topics': 'Темы',
+  'tab.listen': 'Слушать',
+  'tab.progress': 'Прогресс',
+  'greet.morning': 'Доброе утро',
+  'greet.day': 'Добрый день',
+  'greet.evening': 'Добрый вечер',
+  'home.title': 'Сегодня',
+  'mission.day': 'Миссия дня',
+  'mission.evening': 'Вечерний вызов',
+  'mission.goal': 'Освоим {n} вопросов по теме «{topic}»',
+  'mission.progress': '{done} из {n}',
+  'mission.start': 'Начать',
+  'mission.continue': 'Продолжить',
+  'mission.done': 'Миссия выполнена',
+  'mission.doneText': 'Цель на сегодня закрыта. Можно отдохнуть или сделать ещё немного.',
+  'quick.title': 'Quick Quiz',
+  'quick.text': '5 вопросов за 2–3 минуты. Можно бросить в любой момент, всё сохраняется.',
+  'quick.button': '5 вопросов',
+  'replay.title': 'Работа над ошибками',
+  'replay.text': '{n} на повтор сегодня, с новыми цифрами.',
+  'replay.none': 'Ошибок на повтор сегодня нет.',
+  'replay.button': 'Повторить',
+  'session.title': 'Сессия дня',
+  'session.text': 'Ошибки, слабая тема и новые вопросы вперемешку, 15–20 минут.',
+  'ref.title': 'Формулы и словарь',
+  'ref.text': '{f} формул и {g} терминов EN → RU с поиском.',
+  'ref.search': 'Поиск: термин или формула',
+  'ref.formulas': 'Формулы',
+  'ref.glossary': 'Словарь',
+  'stat.streak': 'Серия',
+  'stat.score': 'Прогноз балла',
+  'stat.scoreLater': 'после 30 ответов',
+  'stat.xp': 'Очки',
+  'newbase.title': 'Загрузите новую базу тестов',
+  'newbase.text': 'Новых вопросов осталось {n}. Загрузите новый пакет во вкладке «Прогресс».',
+  'result.ready': 'Готовность по теме: {a}% → {b}%',
+  'lang.title': 'Язык',
+  'lang.note': 'Перевод вопросов и уроков на узбекский и английский добавляется постепенно.',
+  back: '← Выйти',
+};
+type Key = keyof typeof ru;
+
+const uz: Partial<Record<Key, string>> = {
+  'tab.today': 'Bugun',
+  'tab.topics': 'Mavzular',
+  'tab.listen': 'Tinglash',
+  'tab.progress': 'Natijalar',
+  'greet.morning': 'Xayrli tong',
+  'greet.day': 'Xayrli kun',
+  'greet.evening': 'Xayrli kech',
+  'home.title': 'Bugun',
+  'mission.day': 'Kun vazifasi',
+  'mission.evening': 'Kechki sinov',
+  'mission.goal': '«{topic}» mavzusi bo‘yicha {n} ta savolni o‘zlashtiramiz',
+  'mission.progress': '{n} tadan {done} ta',
+  'mission.start': 'Boshlash',
+  'mission.continue': 'Davom etish',
+  'mission.done': 'Vazifa bajarildi',
+  'mission.doneText': 'Bugungi maqsad bajarildi. Dam olishingiz yoki yana biroz shug‘ullanishingiz mumkin.',
+  'quick.text': '2–3 daqiqada 5 ta savol. Istalgan payt to‘xtatish mumkin, hammasi saqlanadi.',
+  'quick.button': '5 ta savol',
+  'replay.title': 'Xatolar ustida ishlash',
+  'replay.text': 'Bugun takrorlash uchun {n}, yangi raqamlar bilan.',
+  'replay.none': 'Bugun takrorlanadigan xato yo‘q.',
+  'replay.button': 'Takrorlash',
+  'session.title': 'Kun mashg‘uloti',
+  'session.text': 'Xatolar, zaif mavzu va yangi savollar aralash, 15–20 daqiqa.',
+  'ref.title': 'Formulalar va lug‘at',
+  'ref.text': '{f} ta formula va {g} ta atama, qidiruv bilan.',
+  'ref.search': 'Qidiruv: atama yoki formula',
+  'ref.formulas': 'Formulalar',
+  'ref.glossary': 'Lug‘at',
+  'stat.streak': 'Ketma-ketlik',
+  'stat.score': 'Ball bashorati',
+  'stat.scoreLater': '30 ta javobdan keyin',
+  'stat.xp': 'Ochkolar',
+  'newbase.title': 'Yangi test bazasini yuklang',
+  'newbase.text': 'Yangi savollar {n} ta qoldi. «Natijalar» bo‘limida yangi paket yuklang.',
+  'result.ready': 'Mavzu bo‘yicha tayyorgarlik: {a}% → {b}%',
+  'lang.title': 'Til',
+  'lang.note': 'Savol va darslarning o‘zbekcha va inglizcha tarjimasi asta-sekin qo‘shiladi.',
+  back: '← Chiqish',
+};
+
+const en: Partial<Record<Key, string>> = {
+  'tab.today': 'Today',
+  'tab.topics': 'Topics',
+  'tab.listen': 'Listen',
+  'tab.progress': 'Progress',
+  'greet.morning': 'Good morning',
+  'greet.day': 'Good afternoon',
+  'greet.evening': 'Good evening',
+  'home.title': 'Today',
+  'mission.day': 'Daily mission',
+  'mission.evening': 'Evening challenge',
+  'mission.goal': 'Master {n} questions on {topic}',
+  'mission.progress': '{done} of {n}',
+  'mission.start': 'Start',
+  'mission.continue': 'Continue',
+  'mission.done': 'Mission complete',
+  'mission.doneText': "Today's goal is done. Rest, or do a little more.",
+  'quick.text': '5 questions in 2–3 minutes. Stop any time, everything is saved.',
+  'quick.button': '5 questions',
+  'replay.title': 'Mistake replay',
+  'replay.text': '{n} due today, with new numbers.',
+  'replay.none': 'No mistakes due today.',
+  'replay.button': 'Replay',
+  'session.title': 'Daily session',
+  'session.text': 'Mistakes, a weak topic and new questions mixed, 15–20 minutes.',
+  'ref.title': 'Formulas and glossary',
+  'ref.text': '{f} formulas and {g} terms, searchable.',
+  'ref.search': 'Search a term or formula',
+  'ref.formulas': 'Formulas',
+  'ref.glossary': 'Glossary',
+  'stat.streak': 'Streak',
+  'stat.score': 'Predicted score',
+  'stat.scoreLater': 'after 30 answers',
+  'stat.xp': 'Points',
+  'newbase.title': 'Load a new question bank',
+  'newbase.text': '{n} new questions left. Load a new pack in the Progress tab.',
+  'result.ready': 'Topic readiness: {a}% → {b}%',
+  'lang.title': 'Language',
+  'lang.note': 'Uzbek and English translations of questions and lessons are added gradually.',
+  back: '← Exit',
+};
+
+const DICT: Record<Lang, Partial<Record<Key, string>>> = { ru, uz, en };
+const KEY = 'acca_fa_lang';
+
+function deviceLang(): Lang {
+  try {
+    const l = Intl.DateTimeFormat().resolvedOptions().locale.slice(0, 2);
+    return l === 'uz' ? 'uz' : l === 'en' ? 'en' : 'ru';
+  } catch {
+    return 'ru';
+  }
+}
+
+type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (k: Key, vars?: Record<string, string | number>) => string; days: (n: number) => string };
+const I18n = createContext<Ctx | null>(null);
+
+export function LangProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>(deviceLang);
+  useEffect(() => {
+    AsyncStorage.getItem(KEY).then((l) => l && setLangState(l as Lang)).catch(() => {});
+  }, []);
+  const setLang = useCallback((l: Lang) => {
+    setLangState(l);
+    AsyncStorage.setItem(KEY, l).catch(() => {});
+  }, []);
+  const t = useCallback(
+    (k: Key, vars?: Record<string, string | number>) =>
+      (DICT[lang][k] ?? ru[k]).replace(/\{(\w+)\}/g, (_, v) => String(vars?.[v] ?? '')),
+    [lang],
+  );
+  const days = useCallback(
+    (n: number) => (lang === 'ru' ? `${n} ${plural(n, 'день', 'дня', 'дней')}` : lang === 'uz' ? `${n} kun` : `${n} ${n === 1 ? 'day' : 'days'}`),
+    [lang],
+  );
+  const value = useMemo(() => ({ lang, setLang, t, days }), [lang, setLang, t, days]);
+  return <I18n.Provider value={value}>{children}</I18n.Provider>;
+}
+
+export function useI18n(): Ctx {
+  const c = useContext(I18n);
+  if (!c) throw new Error('useI18n must be used inside LangProvider');
+  return c;
+}

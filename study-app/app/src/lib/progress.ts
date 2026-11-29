@@ -18,8 +18,12 @@ export type Progress = {
   xp: number;
   days: Record<string, number>; // YYYY-MM-DD -> answers that day
   examDate?: string;
+  mission?: Mission;
   updatedAt: number;
 };
+
+/** Одна главная цель на день: тема и число вопросов. Выбирается утром и не меняется до конца дня. */
+export type Mission = { day: string; tid: string; target: number };
 
 export const emptyProgress = (): Progress => ({ v: 1, ans: {}, xp: 0, days: {}, updatedAt: 0 });
 
@@ -105,7 +109,7 @@ export function dueMistakes(p: Progress, now = Date.now()): string[] {
     .map(([id]) => id);
 }
 
-function levelFor(p: Progress, tid: string): number {
+export function levelFor(p: Progress, tid: string): number {
   const s = topicStats(p, tid);
   if (s.att < 5) return 1;
   const acc = s.ok / s.att;
@@ -194,5 +198,22 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   const days: Record<string, number> = { ...a.days };
   for (const [d, n] of Object.entries(b.days ?? {})) days[d] = Math.max(days[d] ?? 0, n);
   const newer = (b.updatedAt ?? 0) > a.updatedAt ? b : a;
-  return { v: 1, ans, days, xp: Math.max(a.xp, b.xp ?? 0), examDate: newer.examDate ?? a.examDate ?? b.examDate, updatedAt: Date.now() };
+  return { v: 1, ans, days, xp: Math.max(a.xp, b.xp ?? 0), examDate: newer.examDate ?? a.examDate ?? b.examDate, mission: newer.mission ?? a.mission, updatedAt: Date.now() };
+}
+
+/** Weakest practised topic below 80% readiness; otherwise the least practised topic, in syllabus order. */
+export function pickMission(p: Progress, now = Date.now()): Mission {
+  const weak = weakTopics(p, 1)[0];
+  const tid =
+    weak && weak.s.readiness < 80
+      ? weak.t.id
+      : TOPICS.map((t) => ({ t, att: topicStats(p, t.id).att })).sort((a, b) => a.att - b.att)[0].t.id;
+  return { day: dayKey(now), tid, target: 10 };
+}
+
+/** Questions of the mission topic answered on the mission day. */
+export function missionDone(p: Progress, m: Mission): number {
+  let n = 0;
+  for (const [id, r] of Object.entries(p.ans)) if (id.startsWith(m.tid + '|') && dayKey(r.last) === m.day) n++;
+  return n;
 }
