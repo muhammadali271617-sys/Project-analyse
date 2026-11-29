@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { UpdateBanner } from '@/components/update-banner';
 import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
-import { FORMULAS, GLOSSARY, topicById } from '@/lib/engine';
+import { CARDS, FORMULAS, GLOSSARY, MINI_EXAMS, topicById } from '@/lib/engine';
 import { useI18n } from '@/lib/i18n';
 import { dayStreak, dueMistakes, missionDone, predictedScore, unseenCount } from '@/lib/progress';
 import { useProgress } from '@/lib/progress-store';
@@ -95,6 +95,24 @@ export default function TodayScreen() {
         <Body muted>{progress.exams?.length ? t('exam.text', { last: `${progress.exams[progress.exams.length - 1].pct}%` }) : t('exam.none')}</Body>
         <Button kind="secondary" title={t('exam.button')} onPress={() => router.push('/exam')} />
       </Card>
+
+      {MINI_EXAMS.length > 0 && (
+        <Card>
+          <H2>Мини-экзамены</H2>
+          <Body muted>Короткие экзамены на время по группе тем.</Body>
+          {MINI_EXAMS.map((m) => (
+            <Button key={m.id} kind="secondary" title={`${m.title} · ${m.n} вопр. · ${m.minutes} мин`} onPress={() => router.push(`/exam?mini=${m.id}`)} />
+          ))}
+        </Card>
+      )}
+
+      {CARDS.length > 0 && (
+        <Card>
+          <H2>Карточки</H2>
+          <Body muted>{CARDS.length} карточек: термин на одной стороне, объяснение на другой. Знакомые возвращаются реже.</Body>
+          <Button kind="secondary" title="Повторить карточки" onPress={() => router.push('/cards')} />
+        </Card>
+      )}
 
       <Card>
         <H2>{t('ref.title')}</H2>

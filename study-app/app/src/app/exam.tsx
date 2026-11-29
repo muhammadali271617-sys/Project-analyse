@@ -1,13 +1,13 @@
 // Mock CBE: Section A 35 × 2 marks, Section B consolidation 15 + single-entity accounts 15, 2 hours.
 // No hints or feedback during the exam; answers still feed mistake replay.
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { QuestionView } from '@/components/question-view';
 import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
-import { buildExam, topicById } from '@/lib/engine';
+import { MINI_EXAMS, buildExam, buildMini, topicById } from '@/lib/engine';
 import { questionFromId } from '@/lib/progress';
 import { useProgress } from '@/lib/progress-store';
 
@@ -16,7 +16,12 @@ type Mark = { id: string; got: number; max: number; b: boolean };
 export default function ExamScreen() {
   const c = useTheme();
   const { answer, saveExam } = useProgress();
-  const exam = useMemo(() => buildExam(Date.now()), []);
+  const { mini: miniId } = useLocalSearchParams<{ mini?: string }>();
+  const mini = MINI_EXAMS.find((m) => m.id === miniId);
+  const exam = useMemo(
+    () => (mini ? { seed: 0, sectionA: buildMini(mini, Date.now()), sectionB: [] as string[], minutes: mini.minutes, passMark: 50 } : buildExam(Date.now())),
+    [mini],
+  );
   const ids = useMemo(() => [...exam.sectionA, ...exam.sectionB.filter((x): x is string => !!x)], [exam]);
   const [started, setStarted] = useState(false);
   const [pos, setPos] = useState(0);
@@ -40,12 +45,13 @@ export default function ExamScreen() {
     const b = marks.filter((m) => m.b).reduce((s, m) => s + (m.max ? (m.got / m.max) * 15 : 0), 0);
     const wrong = new Map<string, number>();
     marks.filter((m) => m.got < m.max).forEach((m) => wrong.set(m.id.split('|')[0], (wrong.get(m.id.split('|')[0]) ?? 0) + 1));
-    return { a, b: Math.round(b * 10) / 10, pct: Math.round(a + b), weak: [...wrong.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5) };
-  }, [marks]);
+    const pct = mini ? Math.round((marks.filter((m) => m.got >= m.max).length / Math.max(1, ids.length)) * 100) : Math.round(a + b);
+    return { a, b: Math.round(b * 10) / 10, pct, weak: [...wrong.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5) };
+  }, [marks, mini, ids.length]);
 
   const saved = useRef(false);
   useEffect(() => {
-    if (finished && !saved.current && marks.length) {
+    if (finished && !saved.current && marks.length && !mini) {
       saved.current = true;
       saveExam({ at: Date.now(), pct: res.pct, a: res.a, b: res.b, minutes: Math.round((Date.now() - t0.current) / 60000) });
     }
@@ -59,11 +65,17 @@ export default function ExamScreen() {
         <Pressable onPress={exit} hitSlop={12}>
           <Text style={{ color: c.accent, fontWeight: '700', fontSize: 16 }}>← Выйти</Text>
         </Pressable>
-        <H1>Пробный экзамен</H1>
+        <H1>{mini ? mini.title : 'Пробный экзамен'}</H1>
         <Card>
-          <Body>Section A: 35 вопросов по 2 балла.</Body>
-          <Body>Section B: консолидация (15 баллов) и отчётность одной компании (15 баллов).</Body>
-          <Body>Время 2 часа, проходной балл 50%. Подсказок и проверки по ходу нет, итог в конце.</Body>
+          {mini ? (
+            <Body>{ids.length} вопросов, {mini.minutes} минут. Темы: {mini.tids.map((t) => topicById(t)?.name).join(', ')}.</Body>
+          ) : (
+            <>
+              <Body>Section A: 35 вопросов по 2 балла.</Body>
+              <Body>Section B: консолидация (15 баллов) и отчётность одной компании (15 баллов).</Body>
+            </>
+          )}
+          <Body>{mini ? 'Подсказок' : 'Время 2 часа, проходной балл 50%. Подсказок'} и проверки по ходу нет, итог в конце.</Body>
           <Button
             title="Начать экзамен"
             onPress={() => {
@@ -81,7 +93,7 @@ export default function ExamScreen() {
       <Screen tabs={false}>
         <H1>{res.pct}%</H1>
         <Body>{res.pct >= exam.passMark ? 'Экзамен сдан. Отличная работа.' : 'Пока ниже 50%. Ошибки ушли на повтор, следующий пробник будет лучше.'}</Body>
-        <Card>
+        <Card style={mini ? { display: 'none' } : undefined}>
           <Label>Section A</Label>
           <Text style={{ color: c.text, fontSize: 20, fontWeight: '800' }}>{res.a} / 70</Text>
           <Label>Section B</Label>

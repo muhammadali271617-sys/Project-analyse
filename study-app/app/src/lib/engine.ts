@@ -63,3 +63,27 @@ export const FORMULAS: [string, string][] = E.FORMULAS as [string, string][];
 export type Exam = { seed: number; sectionA: string[]; sectionB: (string | null)[]; minutes: number; passMark: number };
 /** Mock CBE: 35 × 2 marks + consolidation 15 + single-entity accounts 15, 2 hours. */
 export const buildExam = (seed: number): Exam => E.buildExam(seed);
+
+/** Flashcards from the engine (front: EN term or question, back: RU explanation). Empty until provided. */
+export type Card = { id: string; tid: string; front: string; back: string };
+export const CARDS: Card[] = ((E as Record<string, unknown>).CARDS as Card[] | undefined) ?? [];
+
+/** Short timed exams on a group of topics. */
+export type MiniExam = { id: string; title: string; tids: string[]; n: number; minutes: number };
+export const MINI_EXAMS: MiniExam[] = ((E as Record<string, unknown>).MINI_EXAMS as MiniExam[] | undefined) ?? [];
+
+/** Picks n different non-multi questions from the mini exam topics, levels 2–4. */
+export function buildMini(m: MiniExam, seed: number): string[] {
+  let x = seed % 2147483647 || 1;
+  const rnd = () => (x = (x * 48271) % 2147483647) / 2147483647;
+  const ids = new Set<string>();
+  for (let k = 0; ids.size < m.n && k < m.n * 40; k++) {
+    const tid = m.tids[Math.floor(rnd() * m.tids.length)];
+    const L = 2 + Math.floor(rnd() * 3);
+    const size = poolSize(tid, L);
+    if (!size) continue;
+    const q = getQ(tid, L, Math.floor(rnd() * size));
+    if (q && q.k !== 'multi') ids.add(q.id);
+  }
+  return [...ids];
+}
