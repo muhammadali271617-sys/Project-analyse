@@ -92,3 +92,6 @@ export function buildMini(m: MiniExam, seed: number): string[] {
 export const topicFor = (tid: string, lang: string): Topic | undefined => E.topicFor(tid, lang);
 export const glossaryFor = (lang: string): [string, string, string][] => E.glossaryFor(lang) as [string, string, string][];
 export const formulasFor = (lang: string): [string, string][] => E.formulasFor(lang) as [string, string][];
+export const localizeQ = (q: Question, lang: string): Question => E.localizeQ(q, lang);
+export const cardFor = (card: Card, lang: string): Card => E.cardFor(card, lang);
+export const areasFor = (lang: string): Record<string, string> => E.areasFor(lang) as Record<string, string>;

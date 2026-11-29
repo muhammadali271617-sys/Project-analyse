@@ -7,7 +7,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { RichText } from '@/components/rich-text';
 import { Bar, Body, Button, Card, H1, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
-import { CARDS, topicById } from '@/lib/engine';
+import { CARDS, cardFor } from '@/lib/engine';
+import { useI18n } from '@/lib/i18n';
 import { useTopics } from '@/lib/use-topics';
 
 const KEY = 'acca_fa_cards_v1';
@@ -17,6 +18,7 @@ type Box = Record<string, { box: number; due: number }>;
 
 export default function CardsScreen() {
   const L10 = useTopics();
+  const { lang } = useI18n();
   const c = useTheme();
   const [boxes, setBoxes] = useState<Box | null>(null);
   const [flip, setFlip] = useState(false);
@@ -37,7 +39,7 @@ export default function CardsScreen() {
     return [...due, ...fresh].slice(0, 20);
   }, [boxes === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const card = queue[done];
+  const card = queue[done] ? cardFor(queue[done], lang) : queue[done];
   const grade = (know: boolean) => {
     if (!card || !boxes) return;
     const cur = boxes[card.id]?.box ?? 0;

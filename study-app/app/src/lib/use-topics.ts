@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { TOPICS, formulasFor, glossaryFor, topicFor, type Topic } from './engine';
+import { TOPICS, areasFor, formulasFor, glossaryFor, topicFor, type Topic } from './engine';
 import { useI18n } from './i18n';
 
 /** Topics, glossary and formulas in the current interface language. */
@@ -14,6 +14,7 @@ export function useTopics() {
       topic: (id: string): Topic | undefined => map.get(id),
       glossary: glossaryFor(lang),
       formulas: formulasFor(lang),
+      areas: areasFor(lang),
     };
   }, [lang]);
 }
