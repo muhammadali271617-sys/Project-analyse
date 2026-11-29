@@ -23,6 +23,9 @@ import UZ_T7 from './content/i18n/uz/theory_7.js';
 import EN_T7 from './content/i18n/en/theory_7.js';
 import UZ_T8 from './content/i18n/uz/theory_8.js';
 import EN_T8 from './content/i18n/en/theory_8.js';
+import GEN_KEYS from './content/i18n/gen_keys.js';
+import { trGenerated } from './genfrag.js';
+import GEN_PACKS from './content/i18n/gen_packs.js';
 
 const LANGS = ['ru', 'uz', 'en'];
 const TR = { uz: UZ, en: EN };
@@ -48,6 +51,13 @@ const CARD_UI = { uz: { term: 'Inglizcha qanday: ', formula: 'Formula: ' }, en: 
 for (const t of TOPICS) EN.topics[t.id] = Object.assign({ name: t.en }, EN.topics[t.id]);
 // theory and hints, merged per topic
 for (const [lang, packs] of [['uz', [UZ_T1, UZ_T2, UZ_T3, UZ_T4, UZ_T5, UZ_T6, UZ_T7, UZ_T8]], ['en', [EN_T1, EN_T2, EN_T3, EN_T4, EN_T5, EN_T6, EN_T7, EN_T8]]]) for (const pack of packs) for (const [tid, v] of Object.entries(pack)) TR[lang].topics[tid] = Object.assign({}, TR[lang].topics[tid], v);
+
+// generator text nodes: translation arrays aligned with GEN_KEYS[tid]
+const GEN = { uz: {}, en: {} };
+for (const [lang, packs] of Object.entries(GEN_PACKS)) for (const pack of packs) for (const [tid, arr] of Object.entries(pack)) {
+  const keys = GEN_KEYS[tid] || [];
+  arr.forEach((tr, i) => { if (tr && keys[i] !== undefined) GEN[lang][keys[i]] = tr; });
+}
 
 function localize(kind, id, lang, fallback) {
   if (lang === 'ru' || !TR[lang]) return fallback;
@@ -87,7 +97,11 @@ function trQuestion(key, lang) { return localize('questions', key, lang, undefin
 function localizeQ(q, lang) {
   if (!q || lang === 'ru' || !TR[lang] || !q.tid) return q;
   const sp = (pool(q.tid, q.L) || [])[q.i];
-  if (!sp || !sp.c) return q; // generated questions: not translated yet
+  if (!sp) return q;
+  if (!sp.c) { // generated question: translate text nodes; untranslated pieces stay Russian
+    const r = trGenerated(q, GEN[lang], lang);
+    return r.miss ? r.q : Object.assign(r.q, { lang });
+  }
   const v = trQuestion(conKey(q.tid, sp.c), lang);
   if (!v) return q;
   if (!Array.isArray(v[1])) return Object.assign({}, q, { q: TF[lang][0] + '<br><i>«' + v[0] + '»</i>', o: TF[lang][1].slice(), ex: v[1] || q.ex, lang });
@@ -131,7 +145,8 @@ function coverage(lang) {
     formulas: n('formulas', FORMULAS.map((f) => f[0])),
     questions: n('questions', TOPICS.flatMap((t) => t.con.map((c) => conKey(t.id, c)))),
     cards: CARDS.filter((c) => cardFor(c, lang).lang === lang).length / CARDS.length,
+    generated: (() => { const all = Object.values(GEN_KEYS).flat(); return all.filter((k) => GEN[lang][k]).length / all.length; })(),
   };
 }
 
-export { LANGS, AREAS, TR as TRANSLATIONS, localize, topicFor, glossaryFor, formulasFor, areasFor, localizeQ, cardFor, coverage };
+export { LANGS, AREAS, TR as TRANSLATIONS, localize, topicFor, glossaryFor, formulasFor, areasFor, localizeQ, cardFor, coverage, GEN as GEN_TRANSLATIONS };

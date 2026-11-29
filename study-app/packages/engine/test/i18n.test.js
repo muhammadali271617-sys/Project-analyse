@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSLATIONS, TMAP, GLOSSARY, FORMULAS, TOPICS, glossaryFor, formulasFor, topicFor, coverage } from '../src/index.js';
+import { TRANSLATIONS, TMAP, GLOSSARY, FORMULAS, TOPICS, getQ, glossaryFor, formulasFor, topicFor, coverage } from '../src/index.js';
 
 const CYR = /[А-Яа-яЁё]/;
 
@@ -64,5 +64,34 @@ test('translated theory and hints exist for real topics and contain no Cyrillic'
     const x = topicFor(t.id, lang);
     if (x.theory !== t.theory) assert.ok(!CYR.test(x.theory), lang + ' theory ' + t.id);
     if (x.hint !== t.hint) assert.ok(!CYR.test(x.hint), lang + ' hint ' + t.id);
+  }
+});
+
+test('generator translations: aligned, no Cyrillic, same placeholders as the Russian key', async () => {
+  const KEYS = (await import('../src/content/i18n/gen_keys.js')).default;
+  const PACKS = (await import('../src/content/i18n/gen_packs.js')).default;
+  const cnt = (s, t) => s.split(t).length - 1;
+  for (const [lang, packs] of Object.entries(PACKS)) for (const pack of packs) for (const [tid, arr] of Object.entries(pack)) {
+    assert.ok(KEYS[tid], lang + ': unknown topic ' + tid);
+    assert.ok(arr.length <= KEYS[tid].length, lang + '/' + tid + ': more translations than keys');
+    arr.forEach((tr, i) => {
+      if (!tr) return;
+      const k = KEYS[tid][i], where = lang + '/' + tid + '#' + i + ' «' + k + '»';
+      assert.ok(!/[А-Яа-яЁё]/.test(tr), where + ': Cyrillic in translation');
+      for (const t of ['@g', '@m']) assert.equal(cnt(tr, t), cnt(k, t), where + ': ' + t + ' count');
+      assert.equal(cnt(tr.replace(/@g|@m/g, ''), '#'), cnt(k.replace(/@g|@m/g, ''), '#'), where + ': # count');
+    });
+  }
+});
+
+test('generated questions keep the correct answer after localisation', async () => {
+  const { localizeQ } = await import('../src/i18n.js');
+  for (const t of TOPICS) for (let L = 1; L <= 4; L++) for (let i = 0; i < 20; i++) {
+    const q = getQ(t.id, L, i);
+    for (const lang of ['uz', 'en']) {
+      const z = localizeQ(q, lang);
+      assert.equal(z.k, q.k); assert.deepEqual(z.a, q.a);
+      if (q.o) assert.equal(z.o.length, q.o.length);
+    }
   }
 });
