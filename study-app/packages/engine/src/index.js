@@ -8,6 +8,7 @@ import './content/06_cashflow_ias10_consolidation_ratios.js';
 import './content/07_expand_tax_rec_incr.js';
 import './content/08_expand_sp_prov_ctl_bank.js';
 import './content/09_expand_de_bpe_fs_ratio_consPL.js';
+import './content/10_new_topics.js';
 export * from './core.js';
 export * from './reference.js';
 export * from './diversity.js';
