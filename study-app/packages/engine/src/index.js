@@ -7,3 +7,5 @@ import './content/05_errors_tb_incomplete_fs.js';
 import './content/06_cashflow_ias10_consolidation_ratios.js';
 export * from './core.js';
 export * from './reference.js';
+export * from './diversity.js';
+export * from './exam.js';
