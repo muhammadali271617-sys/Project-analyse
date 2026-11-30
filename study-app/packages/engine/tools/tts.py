@@ -1,22 +1,49 @@
 """Renders Audio Academy scripts to MP3 with free Microsoft Edge neural voices (edge-tts) and ffmpeg.
 
-Usage: python tts.py <scripts dir> <out dir> [skip-file]
-Writes <tid>-learn.mp3, <tid>-revise.mp3, <tid>-test.mp3 and <tid>.dur.json (durations in seconds) per topic.
-Topics listed in skip-file (already published) are skipped. After each topic the command in $UPLOAD_CMD
-(if set) runs with {tid} filled in, so finished topics are kept. The free service limits request rates, so
-clips are spaced out; if a topic still fails, the run stops politely and the next scheduled run continues.
-Mono 48 kbps keeps a 4-minute lesson around 1.4 MB.
+Usage: python tts.py <scripts dir> <out dir> <lang ru|en> [skip-file]
+Writes <tid>-<lang>-learn.mp3, -revise.mp3, -test.mp3 and <tid>.<lang>.dur.json (durations in seconds).
+Russian lessons: English terms (IAS 16, accruals, SOFP…) are voiced by a native English voice, the rest by the
+Russian voice, so terms are pronounced the way the exam says them. English lessons use the English voice only.
+Voices can be changed with RU_VOICE / EN_VOICE. Topics listed in skip-file (already published) are skipped.
+After each topic $UPLOAD_CMD (if set) runs with {tid} and {lang} filled in. The free service limits request
+rates, so clips are spaced out and repeated phrases are cached; if a topic fails, the run stops politely and
+the next run continues. Mono 48 kbps keeps a 4-minute lesson around 1.4 MB.
 """
-import asyncio, json, os, subprocess, sys, tempfile
+import asyncio, hashlib, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
 import edge_tts
 
-VOICE = "ru-RU-SvetlanaNeural"
-src, out = Path(sys.argv[1]), Path(sys.argv[2])
-skip = set(Path(sys.argv[3]).read_text().split()) if len(sys.argv) > 3 else set()
-out.mkdir(parents=True, exist_ok=True)
+RU_VOICE = os.environ.get("RU_VOICE", "ru-RU-SvetlanaNeural")
+EN_VOICE = os.environ.get("EN_VOICE", "en-GB-SoniaNeural")
 tmp = Path(tempfile.mkdtemp())
+
+# A run of Latin words, possibly with numbers between them: "IAS 16", "Statement of financial position", "IFRS 15".
+LATIN = re.compile(r"[A-Za-z][A-Za-z0-9&'’/\-]*(?:\s+(?:[A-Za-z0-9][A-Za-z0-9&'’/\-]*))*")
+
+
+def segments(text: str, lang: str):
+    """[(voice, text)] — Russian text split so that English runs go to the English voice."""
+    if lang != "ru":
+        return [(EN_VOICE, text)]
+    out, pos = [], 0
+    for m in LATIN.finditer(text):
+        if m.start() > pos:
+            out.append((RU_VOICE, text[pos:m.start()]))
+        out.append((EN_VOICE, m.group(0)))
+        pos = m.end()
+    if pos < len(text):
+        out.append((RU_VOICE, text[pos:]))
+    # Drop pieces with nothing to say; glue punctuation-only Russian bits to the previous piece.
+    merged = []
+    for v, t in out:
+        if not re.search(r"[A-Za-zА-Яа-яЁё0-9]", t):
+            continue
+        if merged and merged[-1][0] == v:
+            merged[-1] = (v, merged[-1][1] + " " + t)
+        else:
+            merged.append((v, t.strip()))
+    return merged
 
 
 def silence(sec: float) -> Path:
@@ -26,18 +53,24 @@ def silence(sec: float) -> Path:
     return p
 
 
-async def clip(text: str, name: str) -> Path:
-    p = tmp / f"{name}.mp3"
+async def tts(text: str, voice: str) -> Path:
+    p = tmp / (hashlib.sha1(f"{voice}|{text}".encode()).hexdigest() + ".mp3")
+    if p.exists():  # repeated terms are rendered once
+        return p
     for attempt in range(5):
         try:
-            await asyncio.sleep(3)  # stay well under the service's request rate
-            await edge_tts.Communicate(text, VOICE, rate="-5%").save(str(p))
+            await asyncio.sleep(2.5)  # stay well under the service's request rate
+            await edge_tts.Communicate(text, voice, rate="-5%").save(str(p))
             return p
         except Exception as e:
             wait = 15 * 2 ** attempt
-            print(f"retry {name} in {wait}s: {type(e).__name__}", flush=True)
+            print(f"retry in {wait}s: {type(e).__name__}", flush=True)
             await asyncio.sleep(wait)
-    raise RuntimeError(f"TTS failed for {name}")
+    raise RuntimeError(f"TTS failed: {text[:40]}")
+
+
+async def clip(text: str, lang: str) -> list:
+    return [await tts(t, v) for v, t in segments(text, lang)]
 
 
 def join(parts: list, dest: Path) -> float:
@@ -48,36 +81,40 @@ def join(parts: list, dest: Path) -> float:
     return round(float(dur or 0))
 
 
-async def topic(s) -> dict:
+async def topic(s, lang: str, out: Path) -> dict:
     tid = s["tid"]
     entry = {}
     for mode in ("learn", "revise"):
         parts = []
-        for i, text in enumerate(s[mode]):
-            parts += [await clip(text, f"{tid}-{mode}-{i}"), silence(0.8)]
-        entry[mode] = join(parts, out / f"{tid}-{mode}.mp3")
-    parts = [await clip(f"Режим проверки. Тема {s['name']}. После каждого вопроса будет пауза, чтобы вы ответили про себя.", f"{tid}-test-intro"), silence(1)]
-    for i, qa in enumerate(s["test"]):
-        parts += [await clip(qa["q"], f"{tid}-tq{i}"), silence(7), await clip(qa["a"], f"{tid}-ta{i}"), silence(1.5)]
-    entry["test"] = join(parts, out / f"{tid}-test.mp3")
+        for text in s[mode]:
+            parts += await clip(text, lang) + [silence(0.8)]
+        entry[mode] = join(parts, out / f"{tid}-{lang}-{mode}.mp3")
+    parts = await clip(s["test_intro"], lang) + [silence(1)]
+    for qa in s["test"]:
+        parts += await clip(qa["q"], lang) + [silence(7)] + await clip(qa["a"], lang) + [silence(1.5)]
+    entry["test"] = join(parts, out / f"{tid}-{lang}-test.mp3")
     return entry
 
 
 async def main():
+    src, out, lang = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+    skip = set(Path(sys.argv[4]).read_text().split()) if len(sys.argv) > 4 else set()
+    out.mkdir(parents=True, exist_ok=True)
     for f in sorted(src.glob("*.json")):
         s = json.loads(f.read_text())
         tid = s["tid"]
-        if tid in skip:
+        if f"{tid}.{lang}" in skip:
             continue
         try:
-            entry = await topic(s)
+            entry = await topic(s, lang, out)
         except Exception as e:
             print(f"stopping at {tid}: {e}; the next run continues from here", flush=True)
             return
-        (out / f"{tid}.dur.json").write_text(json.dumps({tid: entry}))
-        print(tid, entry, flush=True)
+        (out / f"{tid}.{lang}.dur.json").write_text(json.dumps({tid: entry}))
+        print(tid, lang, entry, flush=True)
         if os.environ.get("UPLOAD_CMD"):
-            subprocess.run(os.environ["UPLOAD_CMD"].replace("{tid}", tid), shell=True, check=True)
+            subprocess.run(os.environ["UPLOAD_CMD"].replace("{tid}", tid).replace("{lang}", lang), shell=True, check=True)
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
