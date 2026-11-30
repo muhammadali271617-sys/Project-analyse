@@ -4,8 +4,8 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { topicById } from './engine';
-import { dayKey, missionDone, weakTopics, type Progress } from './progress';
+import { TOPICS, getQ, localizeQ, poolSize, topicFor, topicById, type Question } from './engine';
+import { dayKey, dueMistakes, missionDone, questionFromId, weakTopics, type Progress } from './progress';
 
 export type Routine = {
   wake: number; // hour
@@ -56,6 +56,41 @@ export function daySlots(r: Routine, p: Progress, lang = 'ru'): Slot[] {
 
 const MIN = 60_000;
 
+const plain = (h: string) => h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+
+/** A short single-answer question that fits a lock-screen notification. */
+function lockQuestion(p: Progress, seed: number, lang: string): { q: Question; text: string; opt: string; shown: number } | null {
+  let x = seed % 2147483647 || 1;
+  const rnd = () => (x = (x * 48271) % 2147483647) / 2147483647;
+  const mistakes = dueMistakes(p).filter((id) => !id.includes('|p:'));
+  const weak = weakTopics(p, 3).map((w) => w.t.id);
+  for (let k = 0; k < 40; k++) {
+    let q: Question;
+    if (mistakes.length && rnd() < 0.4) q = questionFromId(mistakes[Math.floor(rnd() * mistakes.length)]);
+    else {
+      const tid = weak.length && rnd() < 0.6 ? weak[Math.floor(rnd() * weak.length)] : TOPIC_IDS[Math.floor(rnd() * TOPIC_IDS.length)];
+      const L = rnd() < 0.6 ? 1 : 2;
+      const n = poolSize(tid, L);
+      if (!n) continue;
+      q = getQ(tid, L, Math.floor(rnd() * n));
+    }
+    if (q.k !== 'mcq' || !q.o || typeof q.a !== 'number') continue;
+    q = localizeQ(q, lang);
+    const opts = q.o ?? [];
+    const a = q.a as number;
+    if (opts.length < 2) continue;
+    const text = plain(q.q);
+    if (text.length > 220 || /<table/i.test(q.q)) continue;
+    // Half the time the correct option, otherwise a wrong one: the learner answers «верно / неверно» from the lock screen.
+    const shown = rnd() < 0.5 ? a : (a + 1 + Math.floor(rnd() * (opts.length - 1))) % opts.length;
+    const opt = plain(opts[shown]);
+    if (opt.length > 120) continue;
+    return { q, text, opt, shown };
+  }
+  return null;
+}
+const TOPIC_IDS = TOPICS.map((t) => t.id);
+
 /** Rebuilds the next 7 days of reminders. Safe to call often. */
 export async function scheduleReminders(r: Routine | undefined, p: Progress, now = Date.now(), lang = 'ru') {
   if (Platform.OS === 'web') return;
@@ -77,6 +112,22 @@ export async function scheduleReminders(r: Routine | undefined, p: Progress, now
       if (t <= now + MIN) continue;
       if (t - lastActive < 45 * MIN) continue; // just studied: do not nag
       if (d === 0 && s.kind === 'mission' && missionComplete) continue;
+      const quiz = s.kind === 'quick' ? lockQuestion(p, t / MIN, lang) : null;
+      if (quiz) {
+        const tx = (ru: string, uz: string, en: string) => (lang === 'uz' ? uz : lang === 'en' ? en : ru);
+        const topic = topicFor(quiz.q.tid, lang);
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: `${topic?.icon ?? '❓'} ${tx('Вопрос', 'Savol', 'Question')} · ${topic?.name ?? ''}`,
+            body: `${quiz.text}\n${tx('Ответ', 'Javob', 'Answer')}: «${quiz.opt}». ${tx('Верно?', 'To‘g‘rimi?', 'Correct?')}`,
+            categoryIdentifier: 'quiz',
+            data: { url: '/practice?mode=quick', quiz: { id: quiz.q.id, shown: quiz.shown } },
+          },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: 'study' },
+        });
+        n++;
+        continue;
+      }
       await Notifications.scheduleNotificationAsync({
         content: { title: s.title, body: s.body, data: { url: s.url } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: 'study' },
@@ -92,8 +143,23 @@ export async function setupNotifications(): Promise<boolean> {
     handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
   });
   if (Platform.OS === 'android')
-    await Notifications.setNotificationChannelAsync('study', { name: 'Учёба', importance: Notifications.AndroidImportance.HIGH });
+    await Notifications.setNotificationChannelAsync('study', {
+      name: 'Учёба',
+      importance: Notifications.AndroidImportance.HIGH,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    });
+  await setupQuizCategory();
   const cur = await Notifications.getPermissionsAsync();
   if (cur.granted) return true;
   return (await Notifications.requestPermissionsAsync()).granted;
+}
+
+/** Answer buttons under a lock-screen question. Safe to call on every start. */
+export async function setupQuizCategory(lang = 'ru') {
+  if (Platform.OS === 'web') return;
+  const tx = (ru: string, uz: string, en: string) => (lang === 'uz' ? uz : lang === 'en' ? en : ru);
+  await Notifications.setNotificationCategoryAsync('quiz', [
+    { identifier: 'yes', buttonTitle: tx('✓ Верно', '✓ To‘g‘ri', '✓ Correct'), options: { opensAppToForeground: true } },
+    { identifier: 'no', buttonTitle: tx('✗ Неверно', '✗ Noto‘g‘ri', '✗ Wrong'), options: { opensAppToForeground: true } },
+  ]);
 }
