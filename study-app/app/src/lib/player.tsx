@@ -4,11 +4,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, setAudioModeAsync, useAudioPlayerStatus, type AudioPlayer } from 'expo-audio';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { MODES, type AudioMode } from './audio-common';
+import { MODES, type AudioLang, type AudioMode } from './audio-common';
 import { ensureLocal } from './audio-files';
 import { topicById } from './engine';
 
-type Track = { tid: string; mode: AudioMode };
+type Track = { tid: string; mode: AudioMode; lang?: AudioLang };
 type Ctx = {
   track: Track | null;
   loading: boolean;
@@ -25,7 +25,7 @@ type Ctx = {
 const PlayerCtx = createContext<Ctx | null>(null);
 const POS = 'acca_fa_audio_pos';
 const RATE = 'acca_fa_audio_rate';
-const key = (t: Track) => `${t.tid}-${t.mode}`;
+const key = (t: Track) => `${t.tid}-${t.lang ?? 'ru'}-${t.mode}`;
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const player = useRef<AudioPlayer>(null as unknown as AudioPlayer);
@@ -62,7 +62,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setError(null);
       setLoading(true);
       try {
-        const uri = await ensureLocal(t.tid, t.mode);
+        const uri = await ensureLocal(t.tid, t.mode, t.lang ?? 'ru');
         const p = player.current;
         p.replace({ uri });
         setTrack(t);

@@ -1,5 +1,9 @@
 export type AudioMode = 'learn' | 'revise' | 'test';
-export const AUDIO_BASE = 'https://github.com/muhammadali271617-sys/Project-analyse/releases/download/audio-v1/';
+export type AudioLang = 'ru' | 'en';
+export const AUDIO_BASE = 'https://github.com/muhammadali271617-sys/Project-analyse/releases/download/audio-v2/';
+/** English interface → English lessons; Russian and Uzbek → Russian lessons (English terms in a native English voice). */
+export const audioLang = (lang: string): AudioLang => (lang === 'en' ? 'en' : 'ru');
+export const audioName = (tid: string, mode: AudioMode, lang: AudioLang) => `${tid}-${lang}-${mode}.mp3`;
 export const MODES: { id: AudioMode; name: string; note: string }[] = [
   { id: 'learn', name: 'Learn', note: 'объяснение темы' },
   { id: 'revise', name: 'Revise', note: 'быстрое повторение' },

@@ -6,19 +6,20 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '@/lib/i18n';
 import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
-import { MODES, RATES, AUDIO_BASE, type AudioMode } from '@/lib/audio-common';
+import { MODES, RATES, AUDIO_BASE, audioLang, type AudioLang, type AudioMode } from '@/lib/audio-common';
 import { deleteDownloads, downloadedBytes, isDownloaded } from '@/lib/audio-files';
 import { topicById } from '@/lib/engine';
 import { useTopics } from '@/lib/use-topics';
 import { usePlayer } from '@/lib/player';
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-type Manifest = Record<string, Partial<Record<AudioMode, number>>>;
+type Manifest = Partial<Record<AudioLang, Record<string, Partial<Record<AudioMode, number>>>>>;
 
 export default function ListenScreen() {
   const L10 = useTopics();
   const c = useTheme();
-  const { tx } = useI18n();
+  const { tx, lang } = useI18n();
+  const al = audioLang(lang);
   const p = usePlayer();
   const [man, setMan] = useState<Manifest>({});
   const [bytes, setBytes] = useState(0);
@@ -73,7 +74,7 @@ export default function ListenScreen() {
         <Card>
           <H2>{tx('Учитесь, когда не можете смотреть на экран', 'Ekranga qaray olmaganda o‘rganing', 'Learn when you can’t look at the screen')}</H2>
           <Body muted>
-            {tx('Learn объясняет тему, Revise быстро повторяет, Test задаёт вопросы с паузой на ответ. Играет в фоне и при заблокированном экране, управляется кнопками наушников. После первого прослушивания урок работает без интернета.', 'Learn mavzuni tushuntiradi, Revise tez takrorlaydi, Test javob uchun pauza bilan savol beradi. Fonda va ekran qulflanganda ham ishlaydi, quloqchin tugmalari bilan boshqariladi. Birinchi tinglashdan keyin dars internetsiz ishlaydi. Audio hozircha rus tilida.', 'Learn explains the topic, Revise recaps it fast, Test asks questions with a pause to answer. Plays in the background and with the screen locked, controlled by headphone buttons. After the first listen a lesson works offline. Audio is in Russian for now.')}
+            {tx('Learn объясняет тему, Revise быстро повторяет, Test задаёт вопросы с паузой на ответ. Играет в фоне и при заблокированном экране, управляется кнопками наушников. После первого прослушивания урок работает без интернета.', 'Learn mavzuni tushuntiradi, Revise tez takrorlaydi, Test javob uchun pauza bilan savol beradi. Fonda va ekran qulflanganda ham ishlaydi, quloqchin tugmalari bilan boshqariladi. Birinchi tinglashdan keyin dars internetsiz ishlaydi. Darslar rus tilida, inglizcha atamalarni ingliz tilida so‘zlashuvchi ovoz o‘qiydi.', 'Learn explains the topic, Revise recaps it fast, Test asks questions with a pause to answer. Plays in the background and with the screen locked, controlled by headphone buttons. After the first listen a lesson works offline. Lessons are voiced by a native British English speaker.')}
           </Body>
         </Card>
       )}
@@ -91,13 +92,13 @@ export default function ListenScreen() {
                 const on = p.track?.tid === t.id && p.track.mode === m.id;
                 let saved = false;
                 try {
-                  saved = isDownloaded(t.id, m.id);
+                  saved = isDownloaded(t.id, m.id, al);
                 } catch {}
-                const d = man[t.id]?.[m.id];
+                const d = man[al]?.[t.id]?.[m.id];
                 return (
                   <Pressable
                     key={m.id}
-                    onPress={() => (on ? p.toggle() : p.play({ tid: t.id, mode: m.id }))}
+                    onPress={() => (on ? p.toggle() : p.play({ tid: t.id, mode: m.id, lang: al }))}
                     accessibilityRole="button"
                     accessibilityLabel={`${m.name}, ${m.note}`}
                     style={[styles.mode, { borderColor: on ? c.accent : c.line, backgroundColor: on ? c.accentSoft : 'transparent' }]}>

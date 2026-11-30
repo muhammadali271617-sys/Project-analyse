@@ -1,7 +1,7 @@
 // Web: stream lessons straight from GitHub; the browser caches them.
-import { AUDIO_BASE, type AudioMode } from './audio-common';
+import { AUDIO_BASE, audioName, type AudioLang, type AudioMode } from './audio-common';
 
-export const isDownloaded = (_tid: string, _mode: AudioMode) => false;
-export const ensureLocal = async (tid: string, mode: AudioMode) => `${AUDIO_BASE}${tid}-${mode}.mp3`;
+export const isDownloaded = (_tid: string, _mode: AudioMode, _lang: AudioLang) => false;
+export const ensureLocal = async (tid: string, mode: AudioMode, lang: AudioLang) => AUDIO_BASE + audioName(tid, mode, lang);
 export const downloadedBytes = () => 0;
 export const deleteDownloads = () => {};
