@@ -27,6 +27,8 @@ import GEN_KEYS from './content/i18n/gen_keys.js';
 import { trGenerated } from './genfrag.js';
 import GEN_PACKS from './content/i18n/gen_packs.js';
 import Q_PACKS from './content/i18n/q_packs.js';
+import LESSON_PACKS from './content/i18n/lesson_packs.js';
+import { LESSONS } from './lessons.js';
 
 const LANGS = ['ru', 'uz', 'en'];
 const TR = { uz: UZ, en: EN };
@@ -137,6 +139,32 @@ function cardFor(card, lang) {
   }
   return card;
 }
+
+// lessons: translations overlay the Russian blocks by index; untranslated pieces stay Russian
+const LTR = { uz: {}, en: {} };
+for (const [lang, packs] of Object.entries(LESSON_PACKS)) for (const pack of packs) Object.assign(LTR[lang], pack);
+const pairs = (src, names) => src.map((r, i) => [names && names[i] != null ? names[i] : r[0], ...r.slice(1)]);
+/** Lesson for a topic in the requested language; lang is set only when every block and check question is translated. */
+function lessonFor(tid, lang) {
+  const L = LESSONS[tid];
+  if (!L) return null;
+  const tr = lang !== 'ru' && LTR[lang] ? LTR[lang][tid] : null;
+  if (!tr) return L;
+  const tb = tr.blocks || [], tc = tr.check || [];
+  const blocks = L.blocks.map((b, i) => {
+    const t = tb[i];
+    if (!t) return b;
+    const o = Object.assign({}, b);
+    for (const f of ['title', 'html', 'note', 'f', 'calc', 'name', 'items']) if (t[f] != null) o[f] = t[f];
+    if (b.rows) o.rows = pairs(b.rows, t.rows);
+    if (b.dr) o.dr = pairs(b.dr, t.dr);
+    if (b.cr) o.cr = pairs(b.cr, t.cr);
+    return o;
+  });
+  const check = (L.check || []).map((c, i) => (tc[i] ? Object.assign({}, c, { q: tc[i].q, o: tc[i].o && tc[i].o.length === c.o.length ? tc[i].o : c.o, ex: tc[i].ex != null ? tc[i].ex : c.ex }) : c));
+  const full = L.blocks.every((b, i) => tb[i]) && (L.check || []).every((c, i) => tc[i]);
+  return Object.assign({}, L, { blocks, check }, full ? { lang } : {});
+}
 /** Share of items translated per kind, for progress tracking. */
 function coverage(lang) {
   const n = (kind, keys) => keys.filter((k) => localize(kind, k, lang, undefined) !== undefined).length / keys.length;
@@ -147,8 +175,9 @@ function coverage(lang) {
     formulas: n('formulas', FORMULAS.map((f) => f[0])),
     questions: n('questions', TOPICS.flatMap((t) => t.con.map((c) => conKey(t.id, c)))),
     cards: CARDS.filter((c) => cardFor(c, lang).lang === lang).length / CARDS.length,
+    lessons: Object.keys(LESSONS).length ? Object.keys(LESSONS).filter((t) => lessonFor(t, lang).lang === lang).length / Object.keys(LESSONS).length : 0,
     generated: (() => { const all = Object.values(GEN_KEYS).flat(); return all.filter((k) => GEN[lang][k]).length / all.length; })(),
   };
 }
 
-export { LANGS, AREAS, TR as TRANSLATIONS, localize, topicFor, glossaryFor, formulasFor, areasFor, localizeQ, cardFor, coverage, GEN as GEN_TRANSLATIONS };
+export { LANGS, AREAS, TR as TRANSLATIONS, localize, topicFor, glossaryFor, formulasFor, areasFor, localizeQ, cardFor, coverage, lessonFor, GEN as GEN_TRANSLATIONS, LTR as LESSON_TRANSLATIONS };
