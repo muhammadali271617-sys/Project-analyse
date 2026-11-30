@@ -176,6 +176,18 @@ export default function ProfileScreen() {
               </View>
             </>
           )}
+          {lq.on && lq.mode !== 'unlock' && !lq.fullScreen && (
+            <>
+              <Body muted>
+                {tx(
+                  'Чтобы вопрос открывался прямо поверх экрана блокировки и на него можно было ответить без разблокировки, разрешите приложению полноэкранные уведомления.',
+                  'Savol qulf ekrani ustida ochilishi va qulfni ochmasdan javob berish uchun ilovaga to‘liq ekranli bildirishnomalarga ruxsat bering.',
+                  'To open the question right over the lock screen and answer without unlocking, allow full-screen notifications for the app.',
+                )}
+              </Body>
+              <Button title={tx('Разрешить показ поверх блокировки', 'Qulf ustida ko‘rsatishga ruxsat', 'Allow over the lock screen')} onPress={lq.openFullScreenSettings} />
+            </>
+          )}
           {lq.on && lq.mode !== 'lock' && (
             <>
               <Label>{tx('Всплывать после разблокировки', 'Qulfdan chiqarilgach chiqishi', 'Pop up after unlocking')}</Label>

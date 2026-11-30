@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.KeyguardManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -24,13 +25,21 @@ import org.json.JSONObject
  * Android only lets an app hear "screen on" while it is running, hence the small foreground service.
  */
 class LockQuizService : Service() {
+  companion object {
+    const val FS_ID = 7303
+
+    fun canFullScreen(c: Context): Boolean =
+      Build.VERSION.SDK_INT < 34 || c.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+  }
+
   private val ongoingId = 7301
   private val popupId = 7302
+  private val CH = "lockquiz_screen"
 
   private val receiver = object : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
       when (i.action) {
-        Intent.ACTION_SCREEN_ON -> if (mode() != "unlock") showOngoing()
+        Intent.ACTION_SCREEN_ON -> if (mode() != "unlock") onScreenOn()
         Intent.ACTION_USER_PRESENT -> if (mode() != "lock") maybePopup()
       }
     }
@@ -73,7 +82,7 @@ class LockQuizService : Service() {
 
   /** In "after unlock only" mode the required service notification just says what is switched on. */
   private fun idle(): Notification =
-    NotificationCompat.Builder(this, "lockquiz")
+    NotificationCompat.Builder(this, CH)
       .setSmallIcon(applicationInfo.icon)
       .setContentTitle(LockQuizStore.prefs(this).getString("idle", "FA") ?: "FA")
       .setContentIntent(link(null, null))
@@ -81,6 +90,30 @@ class LockQuizService : Service() {
       .setSilent(true)
       .setPriority(NotificationCompat.PRIORITY_MIN)
       .build()
+
+  /** Screen on while locked: open the question over the lock screen when Android allows it, else refresh the card. */
+  private fun onScreenOn() {
+    val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+    if (locked && canFullScreen(this)) {
+      val q = LockQuizStore.next(this) ?: return
+      val i = Intent(this, LockQuizActivity::class.java).putExtra("q", q.toString())
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+      val pi = PendingIntent.getActivity(this, 7310, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      val n = NotificationCompat.Builder(this, "lockquiz_fs")
+        .setSmallIcon(applicationInfo.icon)
+        .setContentTitle(q.optString("title"))
+        .setContentText(q.optString("text"))
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        .setFullScreenIntent(pi, true)
+        .setAutoCancel(true)
+        .setTimeoutAfter(60_000)
+        .build()
+      try { NotificationManagerCompat.from(this).notify(FS_ID, n) } catch (_: SecurityException) {}
+    }
+    showOngoing()
+  }
 
   private fun showOngoing() {
     val q = LockQuizStore.next(this) ?: return
@@ -100,9 +133,19 @@ class LockQuizService : Service() {
   private fun channels() {
     if (Build.VERSION.SDK_INT < 26) return
     val nm = getSystemService(NotificationManager::class.java)
-    nm.createNotificationChannel(NotificationChannel("lockquiz", "Вопрос на экране", NotificationManager.IMPORTANCE_LOW).apply {
+    // Android hides "silent" (low-importance) notifications on the lock screen, so this channel is normal
+    // importance with sound and vibration off: visible on the lock screen, but it never makes a noise.
+    nm.deleteNotificationChannel("lockquiz")
+    nm.createNotificationChannel(NotificationChannel(CH, "Вопрос на экране блокировки", NotificationManager.IMPORTANCE_DEFAULT).apply {
       lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+      setSound(null, null)
+      enableVibration(false)
       setShowBadge(false)
+    })
+    nm.createNotificationChannel(NotificationChannel("lockquiz_fs", "Вопрос поверх экрана блокировки", NotificationManager.IMPORTANCE_HIGH).apply {
+      lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+      setSound(null, null)
+      enableVibration(false)
     })
     nm.createNotificationChannel(NotificationChannel("lockquiz_pop", "Вопрос после разблокировки", NotificationManager.IMPORTANCE_HIGH).apply {
       lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -127,7 +170,7 @@ class LockQuizService : Service() {
   private fun build(q: JSONObject?, ongoing: Boolean): Notification {
     val title = q?.optString("title") ?: "FA"
     val text = q?.optString("text") ?: "…"
-    val nb = NotificationCompat.Builder(this, if (ongoing) "lockquiz" else "lockquiz_pop")
+    val nb = NotificationCompat.Builder(this, if (ongoing) CH else "lockquiz_pop")
       .setSmallIcon(applicationInfo.icon)
       .setContentTitle(title)
       .setContentText(text)
@@ -137,8 +180,7 @@ class LockQuizService : Service() {
       .setOnlyAlertOnce(ongoing)
       .setOngoing(ongoing)
       .setAutoCancel(!ongoing)
-      .setSilent(ongoing)
-      .setPriority(if (ongoing) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
+      .setPriority(if (ongoing) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
       .setCategory(NotificationCompat.CATEGORY_REMINDER)
     if (q != null) {
       nb.addAction(0, q.optString("yes", "✓"), link(q, "yes"))

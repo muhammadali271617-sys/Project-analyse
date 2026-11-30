@@ -1,20 +1,42 @@
 // "Question on every screen-on" (Android): keeps the native service's question pool fresh and stores the setting.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
 import * as LQ from '../../modules/lock-quiz/src';
 import { useI18n } from './i18n';
+import { questionFromId } from './progress';
 import { useProgress } from './progress-store';
 import { lockPool, setupNotifications } from './routine';
 
 const KEY = 'acca_fa_lockquiz';
 type Setting = { on: boolean; gap: number; mode: LQ.LockMode };
-type Ctx = Setting & { available: boolean; set: (s: Partial<Setting>) => Promise<boolean> };
+type Ctx = Setting & { available: boolean; fullScreen: boolean; openFullScreenSettings: () => void; set: (s: Partial<Setting>) => Promise<boolean> };
 const C = createContext<Ctx | null>(null);
 
 export function LockQuizProvider({ children }: { children: ReactNode }) {
   const [st, setSt] = useState<Setting>({ on: false, gap: 30, mode: 'both' });
-  const { progress, loaded } = useProgress();
+  const { progress, loaded, answer } = useProgress();
+  const [fullScreen, setFullScreen] = useState(LQ.canFullScreen());
+
+  // Answers given over the lock screen are recorded when the app comes to the foreground.
+  useEffect(() => {
+    if (!LQ.lockQuizAvailable || !loaded) return;
+    const drain = () => {
+      setFullScreen(LQ.canFullScreen());
+      for (const a of LQ.drainAnswers()) {
+        try {
+          const q = questionFromId(a.id);
+          answer(q, (a.said === 'yes') === (a.shown === q.a), true);
+        } catch {
+          // the question is gone (removed pack): skip it
+        }
+      }
+    };
+    drain();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && drain());
+    return () => sub.remove();
+  }, [loaded, answer]);
   const { lang, tx } = useI18n();
 
   useEffect(() => {
@@ -52,7 +74,10 @@ export function LockQuizProvider({ children }: { children: ReactNode }) {
     [st],
   );
 
-  const value = useMemo(() => ({ ...st, available: LQ.lockQuizAvailable, set }), [st, set]);
+  const value = useMemo(
+    () => ({ ...st, available: LQ.lockQuizAvailable, fullScreen, openFullScreenSettings: () => LQ.openFullScreenSettings(), set }),
+    [st, set, fullScreen],
+  );
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 

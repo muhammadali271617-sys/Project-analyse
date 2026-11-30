@@ -167,7 +167,7 @@ export async function setupQuizCategory(lang = 'ru') {
 /** A pool of short questions for the screen-on service, already in the learner's language. */
 export function lockPool(p: Progress, lang: string, n = 40, now = Date.now()) {
   const tx = (ru: string, uz: string, en: string) => (lang === 'uz' ? uz : lang === 'en' ? en : ru);
-  const out: { id: string; shown: number; title: string; text: string; yes: string; no: string }[] = [];
+  const out: import('../../modules/lock-quiz/src').LockQ[] = [];
   const seen = new Set<string>();
   for (let k = 0; out.length < n && k < n * 3; k++) {
     const q = lockQuestion(p, Math.floor(now / 1000) + k * 7919, lang);
@@ -181,6 +181,17 @@ export function lockPool(p: Progress, lang: string, n = 40, now = Date.now()) {
       text: `${q.text}\n${tx('Ответ', 'Javob', 'Answer')}: «${q.opt}». ${tx('Верно?', 'To‘g‘rimi?', 'Correct?')}`,
       yes: tx('✓ Верно', '✓ To‘g‘ri', '✓ Correct'),
       no: tx('✗ Неверно', '✗ Noto‘g‘ri', '✗ Wrong'),
+      q: q.text,
+      opt: q.opt,
+      ask: tx('Это правильный ответ?', 'Bu to‘g‘ri javobmi?', 'Is this the right answer?'),
+      right: q.shown === (q.q.a as number),
+      ans: `${tx('Правильный ответ', 'To‘g‘ri javob', 'Correct answer')}: ${plain((q.q.o ?? [])[q.q.a as number] ?? '')}`,
+      ex: plain(q.q.ex ?? '').slice(0, 600),
+      okText: tx('✓ Верно!', '✓ To‘g‘ri!', '✓ Correct!'),
+      badText: tx('✗ Неверно', '✗ Noto‘g‘ri', '✗ Wrong'),
+      more: tx('Ещё вопросы в приложении', 'Ilovada yana savollar', 'More questions in the app'),
+      close: tx('Закрыть', 'Yopish', 'Close'),
+      later: tx('Позже', 'Keyinroq', 'Later'),
     });
   }
   return out;
