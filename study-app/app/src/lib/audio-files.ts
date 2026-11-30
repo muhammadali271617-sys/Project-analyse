@@ -1,7 +1,7 @@
 // Native: audio lessons are downloaded once into app storage and then play offline.
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { AUDIO_BASE, audioName, type AudioLang, type AudioMode } from './audio-common';
+import { AUDIO_BASE, AUDIO_V1, audioName, type AudioLang, type AudioMode } from './audio-common';
 
 const dir = () => new Directory(Paths.document, 'audio');
 const file = (tid: string, mode: AudioMode, lang: AudioLang) => new File(dir(), audioName(tid, mode, lang));
@@ -14,8 +14,15 @@ export async function ensureLocal(tid: string, mode: AudioMode, lang: AudioLang)
   if (f.exists) return f.uri;
   const d = dir();
   if (!d.exists) d.create({ idempotent: true, intermediates: true });
-  const got = await File.downloadFileAsync(AUDIO_BASE + audioName(tid, mode, lang), f, { idempotent: true });
-  return got.uri;
+  try {
+    const got = await File.downloadFileAsync(AUDIO_BASE + audioName(tid, mode, lang), f, { idempotent: true });
+    return got.uri;
+  } catch (e) {
+    // While the new voices are still being generated, fall back to the first Russian recording.
+    if (lang !== 'ru') throw e;
+    const got = await File.downloadFileAsync(`${AUDIO_V1}${tid}-${mode}.mp3`, new File(dir(), `v1-${tid}-${mode}.mp3`), { idempotent: true });
+    return got.uri;
+  }
 }
 
 export function downloadedBytes(): number {
