@@ -13,12 +13,15 @@ import { useProgress } from '@/lib/progress-store';
 import { useSync } from '@/lib/sync';
 import { BANK_NAMES } from '@/lib/packs';
 import { usePacks } from '@/lib/packs-store';
+import { useLockQuiz } from '@/lib/lock-quiz';
 import * as DocumentPicker from 'expo-document-picker';
 import { THEME_MODES, useThemeMode } from '@/lib/theme-mode';
 import type { Backup } from '@/lib/storage';
 
 export default function ProfileScreen() {
   const L10 = useTopics();
+  const lq = useLockQuiz();
+  const [lqNote, setLqNote] = useState('');
   const c = useTheme();
   const { progress, saveState, exportJson, importJson, reset, backups, restore } = useProgress();
   const [mode, setMode] = useState<'none' | 'export' | 'import'>('none');
@@ -135,6 +138,47 @@ export default function ProfileScreen() {
         <Body muted>{progress.routine ? (progress.routine.enabled ? tx('Напоминания включены и подстраиваются под ваш день.', 'Eslatmalar yoqilgan va kuningizga moslashadi.', 'Reminders are on and adapt to your day.') : tx('Напоминания выключены.', 'Eslatmalar o‘chirilgan.', 'Reminders are off.')) : tx('Распорядок ещё не настроен.', 'Kun tartibi hali sozlanmagan.', 'Routine is not set up yet.')}</Body>
         <Button kind="secondary" title={tx('Изменить', 'O‘zgartirish', 'Change')} onPress={() => router.push('/routine')} />
       </Card>
+
+      {lq.available && (
+        <Card>
+          <H2>{tx('Вопрос при включении экрана', 'Ekran yonganda savol', 'Question on every screen-on')}</H2>
+          <Body muted>
+            {tx(
+              'Каждый раз, когда вы включаете экран, на экране блокировки новый вопрос с кнопками «Верно / Неверно». После разблокировки вопрос всплывает сверху. В шторке будет постоянное уведомление, так Android разрешает приложению видеть включение экрана.',
+              'Har safar ekranni yoqqaningizda qulf ekranida «To‘g‘ri / Noto‘g‘ri» tugmalari bilan yangi savol chiqadi. Qulfdan chiqarilgach, savol yuqorida paydo bo‘ladi. Pardada doimiy bildirishnoma turadi: Android ilovaga ekran yonishini shu tarzda ko‘rishga ruxsat beradi.',
+              'Each time you turn the screen on, the lock screen shows a new question with Correct / Wrong buttons. After you unlock, a question pops up at the top. A permanent notification stays in the shade: that is how Android lets an app notice the screen turning on.',
+            )}
+          </Body>
+          <View style={[styles.row, { flexWrap: 'wrap' }]}>
+            {[true, false].map((on) => (
+              <View key={String(on)} style={{ flexGrow: 1, flexBasis: '45%' }}>
+                <Button
+                  kind={lq.on === on ? 'primary' : 'secondary'}
+                  title={on ? tx('Включено', 'Yoqilgan', 'On') : tx('Выключено', 'O‘chirilgan', 'Off')}
+                  onPress={() => lq.set({ on }).then((ok) => setLqNote(ok ? '' : tx('Разрешите уведомления в настройках телефона.', 'Telefon sozlamalarida bildirishnomalarga ruxsat bering.', 'Allow notifications in the phone settings.')))}
+                />
+              </View>
+            ))}
+          </View>
+          {lq.on && (
+            <>
+              <Label>{tx('Всплывать после разблокировки', 'Qulfdan chiqarilgach chiqishi', 'Pop up after unlocking')}</Label>
+              <View style={[styles.row, { flexWrap: 'wrap' }]}>
+                {[0, 15, 30, 60].map((g) => (
+                  <View key={g} style={{ flexGrow: 1, flexBasis: '45%' }}>
+                    <Button
+                      kind={lq.gap === g ? 'primary' : 'secondary'}
+                      title={g === 0 ? tx('Каждый раз', 'Har safar', 'Every time') : tx(`Не чаще ${g} мин`, `${g} daqiqada 1 marta`, `At most every ${g} min`)}
+                      onPress={() => lq.set({ gap: g })}
+                    />
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+          {!!lqNote && <Body muted>{lqNote}</Body>}
+        </Card>
+      )}
 
       <Card>
         <H2>{tx('Пакеты вопросов', 'Savol paketlari', 'Question packs')}</H2>

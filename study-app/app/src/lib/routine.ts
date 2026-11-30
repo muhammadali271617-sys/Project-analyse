@@ -59,7 +59,7 @@ const MIN = 60_000;
 const plain = (h: string) => h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
 /** A short single-answer question that fits a lock-screen notification. */
-function lockQuestion(p: Progress, seed: number, lang: string): { q: Question; text: string; opt: string; shown: number } | null {
+export function lockQuestion(p: Progress, seed: number, lang: string): { q: Question; text: string; opt: string; shown: number } | null {
   let x = seed % 2147483647 || 1;
   const rnd = () => (x = (x * 48271) % 2147483647) / 2147483647;
   const mistakes = dueMistakes(p).filter((id) => !id.includes('|p:'));
@@ -162,4 +162,26 @@ export async function setupQuizCategory(lang = 'ru') {
     { identifier: 'yes', buttonTitle: tx('✓ Верно', '✓ To‘g‘ri', '✓ Correct'), options: { opensAppToForeground: true } },
     { identifier: 'no', buttonTitle: tx('✗ Неверно', '✗ Noto‘g‘ri', '✗ Wrong'), options: { opensAppToForeground: true } },
   ]);
+}
+
+/** A pool of short questions for the screen-on service, already in the learner's language. */
+export function lockPool(p: Progress, lang: string, n = 40, now = Date.now()) {
+  const tx = (ru: string, uz: string, en: string) => (lang === 'uz' ? uz : lang === 'en' ? en : ru);
+  const out: { id: string; shown: number; title: string; text: string; yes: string; no: string }[] = [];
+  const seen = new Set<string>();
+  for (let k = 0; out.length < n && k < n * 3; k++) {
+    const q = lockQuestion(p, Math.floor(now / 1000) + k * 7919, lang);
+    if (!q || seen.has(q.q.id)) continue;
+    seen.add(q.q.id);
+    const topic = topicFor(q.q.tid, lang);
+    out.push({
+      id: q.q.id,
+      shown: q.shown,
+      title: `${topic?.icon ?? '❓'} ${topic?.name ?? ''}`,
+      text: `${q.text}\n${tx('Ответ', 'Javob', 'Answer')}: «${q.opt}». ${tx('Верно?', 'To‘g‘rimi?', 'Correct?')}`,
+      yes: tx('✓ Верно', '✓ To‘g‘ri', '✓ Correct'),
+      no: tx('✗ Неверно', '✗ Noto‘g‘ri', '✗ Wrong'),
+    });
+  }
+  return out;
 }

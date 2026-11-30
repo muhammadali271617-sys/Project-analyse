@@ -7,6 +7,7 @@ import { NotificationRouter } from '@/components/notification-router';
 import { LangProvider } from '@/lib/i18n';
 import { ThemeModeProvider, useAppScheme } from '@/lib/theme-mode';
 import { PacksProvider } from '@/lib/packs-store';
+import { LockQuizProvider } from '@/lib/lock-quiz';
 import { PlayerProvider } from '@/lib/player';
 import { SyncProvider } from '@/lib/sync';
 import { ProgressProvider } from '@/lib/progress-store';
@@ -34,6 +35,7 @@ function Root() {
       <PacksProvider>
       <SyncProvider>
       <PlayerProvider>
+      <LockQuizProvider>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="practice" options={{ presentation: 'card' }} />
@@ -48,6 +50,7 @@ function Root() {
         </Stack>
         <NotificationRouter />
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+      </LockQuizProvider>
       </PlayerProvider>
       </SyncProvider>
       </PacksProvider>
