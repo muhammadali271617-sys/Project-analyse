@@ -1,12 +1,12 @@
-# Generates Audio Academy MP3s with a free neural voice (edge-tts) and publishes them in the "audio-v1" release.
+# Generates Audio Academy MP3s with free neural voices (edge-tts) and publishes them in the "audio-v2" release.
+# Russian lessons: English terms are read by a native English voice. English lessons: English voice only.
 # The app downloads each lesson on demand, so the APK stays small.
 # The free voice service limits request rates, so clips are spaced out, each finished topic is uploaded
-# at once, already published topics are skipped, and a nightly run continues where the last one stopped.
+# at once, already published topics are skipped, and the next run continues where the last one stopped.
+# Runs one language after the other (never in parallel) to stay within the service's limits.
 name: Audio lessons
 
 on:
-  push:
-    paths: ['study-app/packages/engine/tools/audio-scripts.js', 'study-app/packages/engine/tools/tts.py', '.github/workflows/audio.yml']
   schedule:
     - cron: '0 1 * * *'
   workflow_dispatch:
@@ -20,19 +20,25 @@ concurrency:
 
 env:
   GH_TOKEN: ${{ github.token }}
-  TAG: audio-v1
+  TAG: audio-v2
+  RU_VOICE: ru-RU-SvetlanaNeural
+  EN_VOICE: en-GB-SoniaNeural
 
 jobs:
   tts:
+    strategy:
+      max-parallel: 1
+      matrix:
+        lang: [ru, en]
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 330
     defaults:
       run:
         working-directory: study-app/packages/engine
     steps:
       - uses: actions/checkout@v4
       - name: Create the release if missing
-        run: gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --prerelease --latest=false --title "Аудиоуроки" --notes "Аудиоуроки для приложения (Learn, Revise, Test по каждой теме). Скачиваются из приложения."
+        run: gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --prerelease --latest=false --title "Аудиоуроки v2" --notes "Аудиоуроки на русском (английские термины читает английский голос) и на английском. Скачиваются из приложения."
       - name: Topics already published
         run: gh release view $TAG --json assets --jq '.assets[].name | select(endswith(".dur.json")) | sub(".dur.json$"; "")' | tee "$RUNNER_TEMP/skip"
       - uses: actions/setup-node@v4
@@ -43,16 +49,24 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: pip install edge-tts==7.4.1
-      - run: node tools/audio-scripts.js "$RUNNER_TEMP/scripts"
+      - run: node tools/audio-scripts.js "$RUNNER_TEMP/scripts" ${{ matrix.lang }}
       - name: Generate and upload each finished topic
         env:
-          UPLOAD_CMD: gh release upload audio-v1 --clobber ${{ runner.temp }}/audio/{tid}-learn.mp3 ${{ runner.temp }}/audio/{tid}-revise.mp3 ${{ runner.temp }}/audio/{tid}-test.mp3 ${{ runner.temp }}/audio/{tid}.dur.json
-        run: python tools/tts.py "$RUNNER_TEMP/scripts" "$RUNNER_TEMP/audio" "$RUNNER_TEMP/skip"
+          UPLOAD_CMD: gh release upload audio-v2 --clobber ${{ runner.temp }}/audio/{tid}-{lang}-learn.mp3 ${{ runner.temp }}/audio/{tid}-{lang}-revise.mp3 ${{ runner.temp }}/audio/{tid}-{lang}-test.mp3 ${{ runner.temp }}/audio/{tid}.{lang}.dur.json
+        run: python tools/tts.py "$RUNNER_TEMP/scripts" "$RUNNER_TEMP/audio" ${{ matrix.lang }} "$RUNNER_TEMP/skip"
       - name: Merge per-topic durations into manifest.json
         if: always()
         working-directory: ${{ runner.temp }}
         run: |
           mkdir -p m && cd m
           gh release download $TAG -R ${{ github.repository }} -p '*.dur.json' --clobber || true
-          python3 -c "import json,glob; t={}; [t.update(json.load(open(f))) for f in glob.glob('*.dur.json')]; json.dump({'version':1,'topics':t}, open('manifest.json','w')); print(len(t), 'topics published')"
+          python3 -c "
+          import json,glob
+          t={}
+          for f in glob.glob('*.dur.json'):
+              lang=f.split('.')[-3]
+              t.setdefault(lang,{}).update(json.load(open(f)))
+          json.dump({'version':2,'topics':t}, open('manifest.json','w'))
+          print({k:len(v) for k,v in t.items()}, 'topics published')
+          "
           gh release upload $TAG -R ${{ github.repository }} --clobber manifest.json
