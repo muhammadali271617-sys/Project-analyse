@@ -15,8 +15,10 @@ class LockQuizModule : Module() {
     Name("LockQuiz")
 
     // questions: JSON array of {id, shown, title, text, yes, no}; minGapMin: minutes between pop-up questions after unlock.
-    Function("configure") { questions: String, minGapMin: Int ->
-      LockQuizStore.prefs(ctx).edit().putString("questions", questions).putInt("gap", minGapMin).apply()
+    // mode: "lock" (lock screen only), "unlock" (pop-up after unlock only) or "both".
+    Function("configure") { questions: String, minGapMin: Int, mode: String, idle: String ->
+      LockQuizStore.prefs(ctx).edit().putString("questions", questions).putInt("gap", minGapMin)
+        .putString("mode", mode).putString("idle", idle).apply()
     }
 
     Function("start") {

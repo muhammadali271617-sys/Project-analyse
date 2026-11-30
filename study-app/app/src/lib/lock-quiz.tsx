@@ -8,18 +8,18 @@ import { useProgress } from './progress-store';
 import { lockPool, setupNotifications } from './routine';
 
 const KEY = 'acca_fa_lockquiz';
-type Setting = { on: boolean; gap: number };
+type Setting = { on: boolean; gap: number; mode: LQ.LockMode };
 type Ctx = Setting & { available: boolean; set: (s: Partial<Setting>) => Promise<boolean> };
 const C = createContext<Ctx | null>(null);
 
 export function LockQuizProvider({ children }: { children: ReactNode }) {
-  const [st, setSt] = useState<Setting>({ on: false, gap: 30 });
+  const [st, setSt] = useState<Setting>({ on: false, gap: 30, mode: 'both' });
   const { progress, loaded } = useProgress();
-  const { lang } = useI18n();
+  const { lang, tx } = useI18n();
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((v) => v && setSt(JSON.parse(v)))
+      .then((v) => v && setSt((s) => ({ ...s, ...JSON.parse(v) })))
       .catch(() => {});
   }, []);
 
@@ -28,14 +28,14 @@ export function LockQuizProvider({ children }: { children: ReactNode }) {
     if (!LQ.lockQuizAvailable || !st.on || !loaded) return;
     const t = setTimeout(() => {
       try {
-        LQ.configure(lockPool(progress, lang), st.gap);
+        LQ.configure(lockPool(progress, lang), st.gap, st.mode, tx('Вопросы после разблокировки включены', 'Qulfdan chiqarilgach savollar yoqilgan', 'Questions after unlock are on'));
         LQ.start();
       } catch {
         // the service could not start (e.g. notifications blocked); the setting stays as chosen
       }
     }, 3000);
     return () => clearTimeout(t);
-  }, [st.on, st.gap, progress, lang, loaded]);
+  }, [st.on, st.gap, st.mode, progress, lang, loaded, tx]);
 
   const set = useCallback(
     async (s: Partial<Setting>) => {

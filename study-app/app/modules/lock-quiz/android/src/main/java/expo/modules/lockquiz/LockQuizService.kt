@@ -30,8 +30,8 @@ class LockQuizService : Service() {
   private val receiver = object : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
       when (i.action) {
-        Intent.ACTION_SCREEN_ON -> showOngoing()
-        Intent.ACTION_USER_PRESENT -> maybePopup()
+        Intent.ACTION_SCREEN_ON -> if (mode() != "unlock") showOngoing()
+        Intent.ACTION_USER_PRESENT -> if (mode() != "lock") maybePopup()
       }
     }
   }
@@ -41,7 +41,7 @@ class LockQuizService : Service() {
   override fun onCreate() {
     super.onCreate()
     channels()
-    val n = build(LockQuizStore.next(this), ongoing = true)
+    val n = if (mode() == "unlock") idle() else build(LockQuizStore.next(this), ongoing = true)
     val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
     ServiceCompat.startForeground(this, ongoingId, n, type)
     val f = IntentFilter().apply {
@@ -56,6 +56,11 @@ class LockQuizService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
+    // Settings may have changed: redraw the permanent notification in the current mode.
+    try {
+      val n = if (mode() == "unlock") idle() else build(LockQuizStore.next(this), ongoing = true)
+      NotificationManagerCompat.from(this).notify(ongoingId, n)
+    } catch (_: SecurityException) {}
     return START_STICKY
   }
 
@@ -63,6 +68,19 @@ class LockQuizService : Service() {
     try { unregisterReceiver(receiver) } catch (_: Exception) {}
     super.onDestroy()
   }
+
+  private fun mode(): String = LockQuizStore.prefs(this).getString("mode", "both") ?: "both"
+
+  /** In "after unlock only" mode the required service notification just says what is switched on. */
+  private fun idle(): Notification =
+    NotificationCompat.Builder(this, "lockquiz")
+      .setSmallIcon(applicationInfo.icon)
+      .setContentTitle(LockQuizStore.prefs(this).getString("idle", "FA") ?: "FA")
+      .setContentIntent(link(null, null))
+      .setOngoing(true)
+      .setSilent(true)
+      .setPriority(NotificationCompat.PRIORITY_MIN)
+      .build()
 
   private fun showOngoing() {
     val q = LockQuizStore.next(this) ?: return

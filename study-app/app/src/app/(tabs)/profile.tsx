@@ -162,6 +162,22 @@ export default function ProfileScreen() {
           </View>
           {lq.on && (
             <>
+              <Label>{tx('Где показывать', 'Qayerda ko‘rsatish', 'Where to show')}</Label>
+              <View style={[styles.row, { flexWrap: 'wrap' }]}>
+                {(['both', 'lock', 'unlock'] as const).map((m) => (
+                  <View key={m} style={{ flexGrow: 1, flexBasis: '30%' }}>
+                    <Button
+                      kind={lq.mode === m ? 'primary' : 'secondary'}
+                      title={m === 'both' ? tx('Везде', 'Hammasida', 'Both') : m === 'lock' ? tx('Экран блокировки', 'Qulf ekrani', 'Lock screen') : tx('После разблокировки', 'Qulfdan keyin', 'After unlock')}
+                      onPress={() => lq.set({ mode: m })}
+                    />
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+          {lq.on && lq.mode !== 'lock' && (
+            <>
               <Label>{tx('Всплывать после разблокировки', 'Qulfdan chiqarilgach chiqishi', 'Pop up after unlocking')}</Label>
               <View style={[styles.row, { flexWrap: 'wrap' }]}>
                 {[0, 15, 30, 60].map((g) => (
