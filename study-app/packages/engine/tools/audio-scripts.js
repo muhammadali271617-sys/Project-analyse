@@ -4,7 +4,7 @@
 // Each array item becomes one TTS clip; the generator joins clips with short pauses
 // (Test mode: a long pause after each question so the listener can answer in their head).
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { TOPICS, getQ, pool, ansText, topicFor, localizeQ } from '../src/index.js';
+import { TOPICS, getQ, pool, ansText, topicFor, localizeQ, lessonFor } from '../src/index.js';
 
 const out = process.argv[2] ?? 'audio-scripts';
 const lang = process.argv[3] === 'en' ? 'en' : 'ru';
@@ -20,6 +20,7 @@ const say = (html) =>
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, ' and ').replace(/&lt;/g, EN ? ' less than ' : ' меньше ').replace(/&gt;/g, EN ? ' more than ' : ' больше ')
     .replace(/\bDr\b/g, EN ? 'debit' : 'дебет').replace(/\bCr\b/g, EN ? 'credit' : 'кредит')
+    .replace(/(\d),(?=\d{3}(?!\d))/g, EN ? '$1,' : '$1 ') // Russian reads a comma as a decimal point
     .replace(/\s=\s/g, EN ? ' equals ' : ' равно ').replace(/\s\+\s/g, EN ? ' plus ' : ' плюс ')
     .replace(/−/g, EN ? ' minus ' : ' минус ').replace(/→/g, EN ? ', so ' : ', значит, ').replace(/×/g, EN ? ' times ' : ' умножить на ').replace(/÷/g, EN ? ' divided by ' : ' разделить на ')
     .replace(/\s*\.\s*(\.\s*)+/g, '. ')
@@ -48,15 +49,38 @@ const LETTERS = EN ? ['A', 'B', 'C', 'D', 'E'] : ['А', 'Б', 'В', 'Г', 'Д'];
 for (const t0 of TOPICS) {
   const t = EN ? topicFor(t0.id, 'en') : t0;
   const body = say(t.theory);
+  // Learn mode reads the detailed lesson when there is one (fully translated for English), otherwise the theory.
+  const lesson = lessonFor(t0.id, lang);
+  const useLesson = lesson && (!EN || lesson.lang === 'en');
+  const amt = (n) => (n === null || n === undefined ? '' : String(n));
+  const spoken = !useLesson
+    ? chunk(body)
+    : lesson.blocks.flatMap((b) => {
+        const head = b.title ? say(b.title) + '. ' : '';
+        if (b.k === 'explain' || b.k === 'example' || b.k === 'tip')
+          return chunk((b.k === 'example' ? (EN ? 'Worked example. ' : 'Разберём пример. ') : b.k === 'tip' ? (EN ? 'Exam tip. ' : 'Совет на экзамен. ') : '') + head + say(b.html));
+        if (b.k === 'formula') return chunk((EN ? 'Formula. ' : 'Формула. ') + head + say(b.f) + '. ' + say(b.calc));
+        if (b.k === 'mistakes') return chunk((EN ? 'Common mistakes. ' : 'Типичные ошибки. ') + head + b.items.map((x) => say(x)).join('. '));
+        if (b.k === 'journal')
+          return chunk(
+            (EN ? 'The entries. ' : 'Проводки. ') + head +
+              b.rows.map(([acc, dr, cr]) => (dr !== null && dr !== undefined ? `${EN ? 'Debit' : 'Дебет'} ${acc}, ${amt(dr)}` : `${EN ? 'Credit' : 'Кредит'} ${acc}, ${amt(cr)}`)).join('. ') + '. ' + say(b.note),
+          );
+        if (b.k === 'taccount')
+          return chunk(
+            `${EN ? 'T-account' : 'Т-счёт'} ${b.name}. ${EN ? 'Debit side' : 'По дебету'}: ${b.dr.map(([l, n]) => `${l}, ${amt(n)}`).join('; ')}. ${EN ? 'Credit side' : 'По кредиту'}: ${b.cr.map(([l, n]) => `${l}, ${amt(n)}`).join('; ')}.`,
+          );
+        return [];
+      });
   const learn = EN
     ? [
         `Hello! This is the lesson on ${t.name}. Get comfortable, we will go through it step by step.`,
-        ...chunk(body),
+        ...spoken,
         `That was the lesson on ${t.name}. Key exam tip: ${say(t.hint)} Next, switch to Test mode and check yourself.`,
       ]
     : [
         `Привет! Это урок по теме ${t.name}, по-английски ${t.en}. Устройтесь поудобнее, разберём всё по шагам.`,
-        ...chunk(body),
+        ...spoken,
         `Это был урок по теме ${t.name}. Главная подсказка: ${say(t.hint)} Дальше можно включить режим Test и проверить себя.`,
       ];
   // Revise: definitions and rules, the sentences with a dash or "=" carry the key facts.

@@ -19,7 +19,8 @@ EN_VOICE = os.environ.get("EN_VOICE", "en-GB-SoniaNeural")
 tmp = Path(tempfile.mkdtemp())
 
 # A run of Latin words, possibly with numbers between them: "IAS 16", "Statement of financial position", "IFRS 15".
-LATIN = re.compile(r"[A-Za-z][A-Za-z0-9&'’/\-]*(?:\s+(?:[A-Za-z0-9][A-Za-z0-9&'’/\-]*))*")
+# Short standard numbers stay with the term (IAS 16); amounts like 500,000 are read by the lesson's main voice.
+LATIN = re.compile(r"[A-Za-z][A-Za-z0-9&'’/\-]*(?:\s+(?:[A-Za-z][A-Za-z0-9&'’/\-]*|\d{1,3}\b(?![,.]\d)))*")
 
 
 def segments(text: str, lang: str):
@@ -38,6 +39,8 @@ def segments(text: str, lang: str):
     merged = []
     for v, t in out:
         if not re.search(r"[A-Za-zА-Яа-яЁё0-9]", t):
+            if merged and t.strip():
+                merged[-1] = (merged[-1][0], merged[-1][1] + t.strip())  # keep the pause the punctuation gives
             continue
         if merged and merged[-1][0] == v:
             merged[-1] = (v, merged[-1][1] + " " + t)
