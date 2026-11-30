@@ -44,6 +44,7 @@ function Root() {
           <Stack.Screen name="cards" options={{ presentation: 'card' }} />
           <Stack.Screen name="reference" options={{ presentation: 'card' }} />
           <Stack.Screen name="lockquiz" options={{ presentation: 'card' }} />
+          <Stack.Screen name="lesson" options={{ presentation: 'card' }} />
         </Stack>
         <NotificationRouter />
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />

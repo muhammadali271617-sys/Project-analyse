@@ -95,3 +95,16 @@ export const formulasFor = (lang: string): [string, string][] => E.formulasFor(l
 export const localizeQ = (q: Question, lang: string): Question => E.localizeQ(q, lang);
 export const cardFor = (card: Card, lang: string): Card => E.cardFor(card, lang);
 export const areasFor = (lang: string): Record<string, string> => E.areasFor(lang) as Record<string, string>;
+
+/** Detailed lesson blocks (explain, worked example, journal, T-account, formula, mistakes, tip) and a short check. */
+export type LessonBlock =
+  | { k: 'explain' | 'example'; title?: string; html: string }
+  | { k: 'journal'; title?: string; rows: [string, number | null, number | null][]; note?: string }
+  | { k: 'taccount'; title?: string; name: string; dr: [string, number][]; cr: [string, number][] }
+  | { k: 'formula'; title?: string; f: string; calc?: string }
+  | { k: 'mistakes'; title?: string; items: string[] }
+  | { k: 'tip'; title?: string; html: string };
+export type LessonCheck = { q: string; o: string[]; a: number; ex?: string };
+export type Lesson = { blocks: LessonBlock[]; check: LessonCheck[] };
+const LF = (E as Record<string, unknown>).lessonFor as ((tid: string, lang: string) => Lesson | undefined) | undefined;
+export const lessonFor = (tid: string, lang: string): Lesson | undefined => (LF ? LF(tid, lang) : undefined);

@@ -58,8 +58,9 @@ export default function TopicsScreen() {
                         </View>
                       ))}
                     </View>
+                    <Button title={tx('📖 Подробный урок', '📖 Batafsil dars', '📖 Full lesson')} onPress={() => router.push(`/lesson?tid=${t.id}`)} />
                     {!!t.theory && (
-                      <Button kind="secondary" title={theory === t.id ? tx('Скрыть теорию', 'Nazariyani yashirish', 'Hide theory') : tx('Теория', 'Nazariya', 'Theory')} onPress={() => setTheory(theory === t.id ? null : t.id)} />
+                      <Button kind="secondary" title={theory === t.id ? tx('Скрыть конспект', 'Konspektni yashirish', 'Hide summary') : tx('Краткий конспект', 'Qisqa konspekt', 'Short summary')} onPress={() => setTheory(theory === t.id ? null : t.id)} />
                     )}
                     {theory === t.id && <RichText html={t.theory} size={15} />}
                   </View>
