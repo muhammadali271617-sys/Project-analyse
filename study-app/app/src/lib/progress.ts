@@ -23,6 +23,8 @@ export type Progress = {
   ans: Record<string, AnswerRecord>;
   xp: number;
   days: Record<string, number>; // YYYY-MM-DD -> answers that day
+  secs?: Record<string, number>; // YYYY-MM-DD -> seconds of active study (time between answers, capped)
+  lastAt?: number; // time of the last answer, to measure active study
   examDate?: string;
   mission?: Mission;
   exams?: ExamResult[];
@@ -72,11 +74,18 @@ export function recordAnswer(p: Progress, q: Question, ok: boolean, sure: boolea
     ...(prev?.why && !ok ? { why: prev.why } : {}),
   };
   const k = dayKey(now);
+  // Active study, not time with the app open: the gap since the previous answer counts up to 3 minutes;
+  // after a longer break only 30 seconds (reading this question) are counted.
+  const gap = p.lastAt ? (now - p.lastAt) / 1000 : Infinity;
+  const active = gap > 0 && gap <= 180 ? gap : 30;
+  const secs = p.secs ?? {};
   return {
     ...p,
     ans: { ...p.ans, [q.id]: rec },
     xp: p.xp + (ok ? (q.L >= 3 ? 15 : 10) : 2),
     days: { ...p.days, [k]: (p.days[k] ?? 0) + 1 },
+    secs: { ...secs, [k]: Math.round((secs[k] ?? 0) + active) },
+    lastAt: now,
     updatedAt: now,
   };
 }
@@ -146,6 +155,11 @@ export type Stats = {
   accLastWeek: number | null;
   fixedMistakes: number;
   openMistakes: number;
+  minThisWeek: number; // minutes of active study, last 7 days
+  minLastWeek: number;
+  answersThisWeek: number;
+  answersLastWeek: number;
+  weakFixed: number; // topics practised that were weak and now reach 60% readiness
 };
 
 /** The success measures from the plan: study days, answers, accuracy trend, fixed weak spots. */
@@ -167,7 +181,27 @@ export function stats(p: Progress, now = Date.now()): Stats {
     accLastWeek: acc(now - 14 * DAY, now - 7 * DAY),
     fixedMistakes: rs.filter((r) => r.fixed && r.n > r.ok).length,
     openMistakes: rs.filter((r) => !r.fixed && (r.n > r.ok || !r.lastOk)).length,
+    minThisWeek: Math.round(sumDays(p.secs, now, 0) / 60),
+    minLastWeek: Math.round(sumDays(p.secs, now, 7) / 60),
+    answersThisWeek: sumDays(p.days, now, 0),
+    answersLastWeek: sumDays(p.days, now, 7),
+    weakFixed: weakFixed(p),
   };
+}
+
+/** Sum of a per-day counter over 7 days, starting `back` days ago. */
+function sumDays(m: Record<string, number> | undefined, now: number, back: number): number {
+  let n = 0;
+  for (let k = back; k < back + 7; k++) n += m?.[dayKey(now - k * DAY)] ?? 0;
+  return n;
+}
+
+/** Weak topics put right: a topic had mistakes (now fixed) and its readiness reached 60%. */
+function weakFixed(p: Progress): number {
+  return TOPICS.filter((t) => {
+    const s = topicStats(p, t.id);
+    return s.att >= 10 && s.readiness >= 60 && Object.entries(p.ans).some(([id, r]) => id.startsWith(t.id + '|') && r.fixed && r.n > r.ok);
+  }).length;
 }
 
 export function dueMistakes(p: Progress, now = Date.now()): string[] {
@@ -266,8 +300,10 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   }
   const days: Record<string, number> = { ...a.days };
   for (const [d, n] of Object.entries(b.days ?? {})) days[d] = Math.max(days[d] ?? 0, n);
+  const secs: Record<string, number> = { ...(a.secs ?? {}) };
+  for (const [d, n] of Object.entries(b.secs ?? {})) secs[d] = Math.max(secs[d] ?? 0, n);
   const newer = (b.updatedAt ?? 0) > a.updatedAt ? b : a;
-  return { v: 1, ans, days, xp: Math.max(a.xp, b.xp ?? 0), examDate: newer.examDate ?? a.examDate ?? b.examDate, mission: newer.mission ?? a.mission, exams: mergeExams(a.exams, b.exams), routine: newer.routine ?? a.routine ?? b.routine, updatedAt: Date.now() };
+  return { v: 1, ans, days, secs, lastAt: Math.max(a.lastAt ?? 0, b.lastAt ?? 0) || undefined, xp: Math.max(a.xp, b.xp ?? 0), examDate: newer.examDate ?? a.examDate ?? b.examDate, mission: newer.mission ?? a.mission, exams: mergeExams(a.exams, b.exams), routine: newer.routine ?? a.routine ?? b.routine, updatedAt: Date.now() };
 }
 
 /** Weakest practised topic below 80% readiness; otherwise the least practised topic, in syllabus order. */

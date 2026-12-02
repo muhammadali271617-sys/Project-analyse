@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Bar, Body, Button, Card, H1, H2, Label, Screen } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
@@ -17,6 +17,15 @@ import { useLockQuiz } from '@/lib/lock-quiz';
 import * as DocumentPicker from 'expo-document-picker';
 import { THEME_MODES, useThemeMode } from '@/lib/theme-mode';
 import type { Backup } from '@/lib/storage';
+
+type Tone = 'line' | 'bad' | 'badSoft' | 'warn' | 'warnSoft' | 'good' | 'goodSoft' | 'backgroundSelected' | 'textSecondary';
+const MAP_LEVELS: { key: string; bg: Tone; fg: Tone; ru: string; uz: string; en: string }[] = [
+  { key: 'new', bg: 'backgroundSelected', fg: 'line', ru: 'не начата', uz: 'boshlanmagan', en: 'not started' },
+  { key: 'weak', bg: 'badSoft', fg: 'bad', ru: 'слабо, до 50%', uz: 'zaif, 50% gacha', en: 'weak, under 50%' },
+  { key: 'mid', bg: 'warnSoft', fg: 'warn', ru: 'в процессе, 50–79%', uz: 'jarayonda, 50–79%', en: 'learning, 50–79%' },
+  { key: 'ok', bg: 'goodSoft', fg: 'good', ru: 'готова, от 80%', uz: 'tayyor, 80% dan', en: 'ready, 80%+' },
+];
+const mapLevel = (att: number, r: number) => MAP_LEVELS[!att ? 0 : r < 50 ? 1 : r < 80 ? 2 : 3];
 
 export default function ProfileScreen() {
   const L10 = useTopics();
@@ -116,21 +125,53 @@ export default function ProfileScreen() {
       })()}
 
       <Card>
-        <H2>{tx('Готовность по темам', 'Mavzular bo‘yicha tayyorlik', 'Readiness by topic')}</H2>
-        {L10.topics.map((t) => {
-          const s = topicStats(progress, t.id);
-          return (
-            <View key={t.id} style={styles.topic}>
-              <Text style={{ color: c.text, flex: 1, minWidth: 0 }} numberOfLines={1}>
-                {t.icon} {t.name}
-              </Text>
-              <View style={{ width: 90 }}>
-                <Bar value={s.readiness} />
-              </View>
-              <Text style={{ color: c.textSecondary, width: 40, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{s.readiness}%</Text>
+        <H2>{tx('Метрики успеха', 'Muvaffaqiyat ko‘rsatkichlari', 'Success measures')}</H2>
+        <Body muted>{tx('За последние 7 дней, в скобках — неделя до этого.', 'Oxirgi 7 kun, qavsda — undan oldingi hafta.', 'Last 7 days; the week before in brackets.')}</Body>
+        <View style={styles.grid}>
+          <Fig label={tx('Дни занятий', 'O‘qish kunlari', 'Study days')} value={`${st.daysThisWeek} / 7`} />
+          <Fig label={tx('Минуты учёбы', 'O‘qish daqiqalari', 'Study minutes')} value={`${st.minThisWeek} (${st.minLastWeek})`} />
+          <Fig label={tx('Решено вопросов', 'Yechilgan savollar', 'Questions answered')} value={`${st.answersThisWeek} (${st.answersLastWeek})`} />
+          <Fig label={tx('Верных ответов', 'To‘g‘ri javoblar', 'Correct answers')} value={st.accThisWeek === null ? '—' : `${st.accThisWeek}%${st.accLastWeek === null ? '' : ` (${st.accLastWeek}%)`}`} />
+          <Fig label={tx('Слабых тем исправлено', 'Tuzatilgan zaif mavzular', 'Weak topics fixed')} value={String(st.weakFixed)} />
+          <Fig label={tx('Пробный экзамен', 'Sinov imtihoni', 'Mock exam')} value={progress.exams?.length ? `${progress.exams[progress.exams.length - 1].pct}%` : '—'} />
+        </View>
+        <Body muted>{tx('Минуты считаются только во время ответов на вопросы, а не пока приложение просто открыто.', 'Daqiqalar faqat savollarga javob berayotganda hisoblanadi, ilova shunchaki ochiq turganda emas.', 'Minutes count only while you answer questions, not while the app is just open.')}</Body>
+      </Card>
+
+      <Card>
+        <H2>{tx('Карта прогресса', 'Natijalar xaritasi', 'Progress map')}</H2>
+        <View style={styles.legend}>
+          {MAP_LEVELS.map((lv) => (
+            <View key={lv.key} style={styles.legendItem}>
+              <View style={[styles.dot, { backgroundColor: c[lv.bg], borderColor: c[lv.fg] }]} />
+              <Text style={{ color: c.textSecondary, fontSize: 12 }}>{tx(lv.ru, lv.uz, lv.en)}</Text>
             </View>
-          );
-        })}
+          ))}
+        </View>
+        {Object.keys(L10.areas).filter((a) => L10.topics.some((t) => t.area === a)).map((a) => (
+          <View key={a} style={{ gap: 6 }}>
+            <Label>{a}. {L10.areas[a]}</Label>
+            <View style={styles.tiles}>
+              {L10.topics.filter((t) => t.area === a).map((t) => {
+                const s = topicStats(progress, t.id);
+                const lv = mapLevel(s.att, s.readiness);
+                return (
+                  <Pressable
+                    key={t.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t.name}: ${s.readiness}%`}
+                    onPress={() => router.push(`/lesson?tid=${t.id}`)}
+                    style={[styles.tile, { backgroundColor: c[lv.bg], borderColor: c[lv.fg] }]}>
+                    <Text style={{ fontSize: 18 }}>{t.icon}</Text>
+                    <Text style={{ color: c.text, fontSize: 12, flex: 1 }} numberOfLines={2}>{t.name}</Text>
+                    <Text style={{ color: c[lv.fg], fontWeight: '700', fontSize: 13, fontVariant: ['tabular-nums'] }}>{s.att ? `${s.readiness}%` : '·'}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ))}
+        <Body muted>{tx('Нажмите на тему, чтобы открыть урок.', 'Darsni ochish uchun mavzuni bosing.', 'Tap a topic to open its lesson.')}</Body>
       </Card>
 
       <Card>
@@ -353,9 +394,14 @@ function Fig({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  topic: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  dot: { width: 12, height: 12, borderRadius: 4, borderWidth: 1.5 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tile: { flexGrow: 1, flexBasis: '46%', minWidth: 140, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1.5 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   fig: { flexGrow: 1, flexBasis: 120, gap: 2 },
-  topic: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 74 },
   col: { flex: 1, justifyContent: 'flex-end' },
   row: { flexDirection: 'row', gap: 10 },
