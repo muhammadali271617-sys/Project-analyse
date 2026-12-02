@@ -244,10 +244,11 @@ def sheet_path(z, sheet_name):
 F_RX = re.compile(r"<f\b([^>]*?)(?:/>|>([^<]*)</f>)")
 
 
-def unshare_formulas(sheet, cleared_rows):
+def unshare_formulas(sheet, cleared_rows, cleared_cols=()):
     """«Общая» (протянутая) формула хранится полностью только в первой ячейке, остальные
     ячейки ссылаются на неё по номеру si. Если первая ячейка попадает в очищаемую область
-    (AV…BM проверенных строк), ссылки повисают, и Excel пишет «ошибка в части содержимого».
+    (AV…BM проверенных строк или колонки cleared_cols в любой строке), ссылки повисают,
+    и Excel пишет «ошибка в части содержимого».
     Поэтому такие ссылки заменяются обычными формулами, пересчитанными для своей ячейки."""
     from xml.sax.saxutils import unescape
     from openpyxl.formula.translate import Translator
@@ -261,7 +262,7 @@ def unshare_formulas(sheet, cleared_rows):
         ref = re.match(r'<c\b[^>]*?\br="([A-Z]+)(\d+)"', cm.group(0))
         col, row = col_idx(ref.group(1)), int(ref.group(2))
         masters[si] = (f"{ref.group(1)}{row}", unescape(fm.group(2) or "", {"&quot;": '"', "&apos;": "'"}))
-        if FIRST_COL <= col <= LAST_COL and row in cleared_rows:
+        if (FIRST_COL <= col <= LAST_COL and row in cleared_rows) or col in cleared_cols:
             broken.add(si)
     if not broken:
         return sheet, 0
@@ -286,6 +287,34 @@ def unshare_formulas(sheet, cleared_rows):
     return CELL_RX.sub(fix_cell, sheet), count
 
 
+# Старая формула проверки из исходного Excel. Она была написана, когда кол-во / цена / сумма
+# из фактуры стояли в BH / BI / BJ; после добавления колонок «Проблема (коротко)» и
+# «Ед. изм. в фактуре» они переехали в BJ / BK / BL, а формула осталась в BK («Цена в фактуре»)
+# и всегда даёт ЛОЖЬ. Правильная проверка теперь — в BM.
+LEGACY_BK_RX = re.compile(
+    r"AND\(ROUND\(\$?H\$?(\d+),2\)=ROUND\(\$?BH\$?\1,2\),ROUND\(\$?I\$?\1,2\)=ROUND\(\$?BI\$?\1,2\),"
+    r"ROUND\(\$?J\$?\1,2\)=ROUND\(\$?BJ\$?\1,2\)\)")
+BK = col_idx("BK")
+
+
+def is_legacy_bk(cell_xml, rn):
+    """Ячейка BK со старой формулой H=BH, I=BI, J=BJ именно для своей строки."""
+    fm = F_RX.search(cell_xml)
+    if not fm or not fm.group(2):
+        return False
+    m = LEGACY_BK_RX.fullmatch(fm.group(2).replace(" ", ""))
+    return bool(m) and int(m.group(1)) == rn
+
+
+def drop_legacy_bk(row_xml, rn):
+    """Убирает из строки ячейку BK со старой формулой. Любое другое содержимое BK не трогается."""
+    def repl(cm):
+        if col_idx(cm.group(1)) == BK and is_legacy_bk(cm.group(0), rn):
+            return ""
+        return cm.group(0)
+    return CELL_RX.sub(repl, row_xml)
+
+
 def write_copy(src, dst, sheet_name, results, hist_stats_fn, version=None):
     with zipfile.ZipFile(src) as z:
         sp = sheet_path(z, sheet_name)
@@ -299,14 +328,21 @@ def write_copy(src, dst, sheet_name, results, hist_stats_fn, version=None):
             rn = r["row"]["rn"]
             new[rn] = row_cells(rn, r, hist_stats_fn(r["row"]["code"]), S)
 
-        sheet, _ = unshare_formulas(sheet, set(new))
+        # протянутые формулы колонки BK раскрываем во всех строках, чтобы распознать старую формулу
+        sheet, _ = unshare_formulas(sheet, set(new), cleared_cols={BK})
         found = set()
+        legacy = []
 
         def repl(m):
             rn = int(m.group(1))
             if rn in new:
                 found.add(rn)
                 return patch_row(m.group(0), new[rn])
+            if rn >= 5:
+                row = drop_legacy_bk(m.group(0), rn)
+                if row != m.group(0):
+                    legacy.append(rn)
+                return row
             return m.group(0)
 
         sheet = ROW_RX.sub(repl, sheet)
@@ -347,7 +383,7 @@ def write_copy(src, dst, sheet_name, results, hist_stats_fn, version=None):
                     continue
                 data = replace[info.filename].encode("utf-8") if info.filename in replace else z.read(info.filename)
                 out.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
-    return len(results)
+    return {"rows": len(results), "legacy_bk_removed": len(legacy)}
 
 
 def fix_filter_name(workbook, sheet_name, ref):

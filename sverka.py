@@ -32,7 +32,7 @@ import pdfplumber
 logging.getLogger("pdfminer").setLevel(logging.ERROR)
 
 # Меняется при каждом обновлении программы — видно на странице, в отчёте и в Excel
-VERSION = "2026-11-18 · v9"
+VERSION = "2026-12-02 · v10"
 
 # ---------------------------------------------------------------- допуски
 TOL_QTY = 0.001
@@ -635,19 +635,20 @@ def run_check(folder, data, period, progress=None, report_path=None, excel_out=N
     _say(progress, "Сохраняю отчёт…")
     write_html(out, xlsx.name, ws_name, period, results, missing, bad_pdfs, invoices, hist)
 
-    dst, excel_error = None, None
+    dst, excel_error, legacy_bk = None, None, 0
     if write_excel:
         import excel_writer
         dst = Path(excel_out) if excel_out else xlsx.with_name(f"{xlsx.stem}_проверено{xlsx.suffix}")
         _say(progress, "Записываю результаты в копию Excel…")
         try:
-            excel_writer.write_copy(xlsx, dst, ws_name, results, lambda code: hist_stats(code, hist), VERSION)
+            info = excel_writer.write_copy(xlsx, dst, ws_name, results, lambda code: hist_stats(code, hist), VERSION)
+            legacy_bk = info["legacy_bk_removed"]
         except PermissionError:
             excel_error = (f"Не удалось сохранить «{dst.name}» — этот файл открыт в Excel. "
                            f"Закройте его и запустите проверку снова.")
             dst = None
     return {"results": results, "missing": missing, "bad_pdfs": bad_pdfs, "invoices": invoices,
-            "report": out, "excel": dst, "excel_error": excel_error, "period": period, "ws_name": ws_name,
+            "report": out, "excel": dst, "excel_error": excel_error, "legacy_bk": legacy_bk, "period": period, "ws_name": ws_name,
             "counts": collections.Counter(r["status"] for r in results)}
 
 
@@ -722,6 +723,9 @@ def main():
     print(f"Отчёт: {res['report']}")
     if res["excel"]:
         print(f"Excel: {res['excel']}")
+    if res["legacy_bk"]:
+        print(f"Убрана старая формула H=BH, I=BI, J=BJ из колонки BK: {res['legacy_bk']} строк "
+              f"(правильная проверка — в BM)")
     if res["excel_error"]:
         print(res["excel_error"])
 
