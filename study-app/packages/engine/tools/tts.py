@@ -60,13 +60,13 @@ async def tts(text: str, voice: str) -> Path:
     p = tmp / (hashlib.sha1(f"{voice}|{text}".encode()).hexdigest() + ".mp3")
     if p.exists():  # repeated terms are rendered once
         return p
-    for attempt in range(5):
+    for attempt in range(8):  # the service throttles bursts; wait it out instead of stopping
         try:
             await asyncio.sleep(2.5)  # stay well under the service's request rate
             await edge_tts.Communicate(text, voice, rate="-5%").save(str(p))
             return p
         except Exception as e:
-            wait = 15 * 2 ** attempt
+            wait = min(15 * 2 ** attempt, 600)
             print(f"retry in {wait}s: {type(e).__name__}", flush=True)
             await asyncio.sleep(wait)
     raise RuntimeError(f"TTS failed: {text[:40]}")
