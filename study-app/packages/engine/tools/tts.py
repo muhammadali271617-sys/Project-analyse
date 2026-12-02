@@ -103,11 +103,12 @@ async def main():
     src, out, lang = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
     skip = set(Path(sys.argv[4]).read_text().split()) if len(sys.argv) > 4 else set()
     out.mkdir(parents=True, exist_ok=True)
-    for f in sorted(src.glob("*.json")):
-        s = json.loads(f.read_text())
+    todo = [json.loads(f.read_text()) for f in sorted(src.glob("*.json"))]
+    todo = [s for s in todo if f"{s['tid']}.{lang}" not in skip]
+    # SHARD="i/n": this job voices every n-th remaining topic, so n jobs work side by side.
+    i, n = map(int, os.environ.get("SHARD", "0/1").split("/"))
+    for s in todo[i::n]:
         tid = s["tid"]
-        if f"{tid}.{lang}" in skip:
-            continue
         try:
             entry = await topic(s, lang, out)
         except Exception as e:
