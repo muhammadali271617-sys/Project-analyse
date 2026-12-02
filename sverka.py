@@ -39,7 +39,7 @@ import isklyucheniya
 logging.getLogger("pdfminer").setLevel(logging.ERROR)
 
 # Меняется при каждом обновлении программы — видно на странице, в отчёте и в Excel
-VERSION = "2026-12-02 · v11"
+VERSION = "2026-12-02 · v12"
 
 KNOWN = "РАНЕЕ ПРОВЕРЕНО"   # строка есть в «Исключения.xlsx»
 
@@ -698,6 +698,12 @@ def known_note(e):
             + (f": {e['comment']}" if e.get("comment") else "."))
 
 
+def doc_no(ref):
+    """Номер документа 1С из «Ссылки»: «Поступление (акт, накладная) AZ00-002405 от …» → «AZ00-002405»."""
+    m = re.search(r"\b([A-ZА-Я]{1,4}\d{0,3}-\d{3,})\b", str(ref or ""))
+    return m.group(1) if m else str(ref or "").strip()[:40]
+
+
 def add_warn(res, text, short=""):
     res["warn"].append(text)
     res["warn_short"].append(short)
@@ -739,6 +745,7 @@ def run_check(folder, data, period, progress=None, report_path=None, excel_out=N
     for x in rows:
         sig_rows[(x["code"], x["R"], norm_num(x["Q"]), x["H"], x["I"], x["J"])].append(x["rn"])
 
+    by_rn = {x["rn"]: x for x in rows}
     results, missing = [], collections.defaultdict(list)
     for x in rows:
         res = {"row": x, "inv": None, "match": None, "warn": [], "warn_short": [], "info": []}
@@ -752,8 +759,15 @@ def run_check(folder, data, period, progress=None, report_path=None, excel_out=N
                           f"изменились (было кол-во {fmt(stale['qty'], 3)}, сумма {fmt(stale['sum'])}). Проверьте строку снова.")
         dups = sig_rows[(x["code"], x["R"], norm_num(x["Q"]), x["H"], x["I"], x["J"])]
         if len(dups) > 1:
-            add_warn(res, "Дубль строки: такие же строки " + ", ".join(str(n) for n in dups if n != x["rn"]),
-                     "Дубль строки")
+            others = [n for n in dups if n != x["rn"]]
+            other_docs = sorted({doc_no(by_rn[n].get("Y")) for n in others} - {doc_no(x.get("Y"))} - {""})
+            if other_docs:
+                res["dup_docs"] = other_docs
+                add_warn(res, f"Дубль строки: такие же строки {', '.join(map(str, others))} — в другом документе 1С "
+                              f"({', '.join(other_docs)}; эта строка — {doc_no(x.get('Y')) or 'без ссылки'}). "
+                              f"Возможно, приход оприходован дважды.", "Дубль: два документа 1С")
+            else:
+                add_warn(res, "Дубль строки: такие же строки " + ", ".join(map(str, others)), "Дубль строки")
         eb, _, _ = unit_info(x["G"])
         if eb == "шт" and x["H"] is not None and abs(x["H"] - round(x["H"])) > 1e-9:
             add_warn(res, f"Дробное количество в штуках: {fmt(x['H'], 3)} {x['G']}", "Дробные штуки")
@@ -796,6 +810,10 @@ def run_check(folder, data, period, progress=None, report_path=None, excel_out=N
             if res["inv"].get("correction"):
                 res["match"]["notes"].append(f"ℹ Фактура исправленная (тузатувчи) к ЭҲФ № {res['inv']['correction']} — "
                                              f"сверка по исправленным цифрам.")
+                if res.get("dup_docs"):
+                    res["warn"][res["warn"].index(next(w for w in res["warn"] if w.startswith("Дубль")))] += (
+                        " Фактура исправленная: проверьте, не проведена ли она новым документом, "
+                        "а старый документ не исправлен и не сторнирован.")
         else:
             missing[(x["O"], x["Q"], x["R"])].append(x["rn"])
         res["short"] = short_problem(res)
