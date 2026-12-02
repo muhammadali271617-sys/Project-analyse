@@ -8,7 +8,7 @@ on:
     # Only the app's main working branch publishes APKs; content branches are merged into it first.
     branches: [claude/project-thread-8z519l]
     # App code and the question engine only; audio scripts and other tools do not need a new APK.
-    paths: ['study-app/app/**', 'study-app/packages/engine/src/**']
+    paths: ['study-app/app/**', '!study-app/app/web-pwa/**', 'study-app/packages/engine/src/**']
   workflow_dispatch:
 
 permissions:
