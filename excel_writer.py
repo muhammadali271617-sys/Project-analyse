@@ -76,7 +76,8 @@ def add_styles(styles):
             '<charset val="204"/><scheme val="minor"/></font>')
     styles, f_bold = append(styles, "fonts", [bold])
 
-    colors = {"ok": "FFC6EFCE", "bad": "FFFFC7CE", "warn": "FFFFEB9C", "none": "FFE7E6E6", "head": "FFE4DFEC"}
+    colors = {"ok": "FFC6EFCE", "bad": "FFFFC7CE", "warn": "FFFFEB9C", "none": "FFE7E6E6", "head": "FFE4DFEC",
+              "known": "FFDDEBF7"}
     fills = [f'<fill><patternFill patternType="solid"><fgColor rgb="{c}"/><bgColor indexed="64"/>'
              f'</patternFill></fill>' for c in colors.values()]
     styles, f0 = append(styles, "fills", fills)
@@ -87,6 +88,7 @@ def add_styles(styles):
         "bad":  f'<xf numFmtId="0" fontId="{f_bold}" fillId="{fill_id["bad"]}" borderId="0" xfId="0" applyFont="1" applyFill="1"/>',
         "warn": f'<xf numFmtId="0" fontId="{f_bold}" fillId="{fill_id["warn"]}" borderId="0" xfId="0" applyFont="1" applyFill="1"/>',
         "none": f'<xf numFmtId="0" fontId="{f_bold}" fillId="{fill_id["none"]}" borderId="0" xfId="0" applyFont="1" applyFill="1"/>',
+        "known": f'<xf numFmtId="0" fontId="{f_bold}" fillId="{fill_id["known"]}" borderId="0" xfId="0" applyFont="1" applyFill="1"/>',
         "text": '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
         "pct":  '<xf numFmtId="9" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
         "num":  '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
@@ -158,7 +160,8 @@ def patch_cols(sheet):
 
 # ------------------------------------------------------------------ строка результата
 STATUS_STYLE = {"OK": "ok", "ОШИБКА": "bad", "ПЕРЕПУТАНЫ СТРОКИ": "bad", "ПОЗИЦИЯ НЕ НАЙДЕНА": "bad",
-                "ПРОВЕРИТЬ": "warn", "НЕТ ФАКТУРЫ": "none"}
+                "ПРОВЕРИТЬ": "warn", "НЕТ ФАКТУРЫ": "none", "РАНЕЕ ПРОВЕРЕНО": "known"}
+STATUS_TEXT = {"НЕТ ФАКТУРЫ": "Нет фактуры", "РАНЕЕ ПРОВЕРЕНО": "Ранее проверено"}
 
 
 def xl_round(x, nd=2):
@@ -186,12 +189,13 @@ def row_cells(rn, r, stats, S):
     style = STATUS_STYLE.get(status, "warn")
     if status == "OK" and r["warn"]:
         style = "warn"
-    put("AV", c_str, "Нет фактуры" if status == "НЕТ ФАКТУРЫ" else status, style)
+    put("AV", c_str, STATUS_TEXT.get(status, status), style)
 
     notes = list(m["notes"]) if m else []
     if r.get("note"):
         notes.append(r["note"])
     notes += [f"⚠ {w}" for w in r["warn"]]
+    notes += r.get("info", [])
     if notes:
         put("AW", c_str, " | ".join(notes), "text")
     if r.get("short"):

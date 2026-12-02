@@ -136,6 +136,23 @@
   .st.swap { background: #fce7f3; color: var(--swap); }
   .st.warn { background: #fef3c7; color: var(--warn); }
   .st.none { background: #f1f5f9; color: var(--none); }
+  .st.known { background: #dbeafe; color: #1d4ed8; }
+  .stat.known { background: #eff6ff; } .stat.known b { color: #1d4ed8; }
+  .remember { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; padding-top: 10px;
+    border-top: 1px dashed var(--line); }
+  .remember input[type=text] { min-width: 220px; font-family: inherit; font-size: 13px; padding: 7px 10px; }
+  .remember .btn { padding: 7px 12px; font-size: 13px; }
+  .remember .done { color: #1d4ed8; font-weight: 600; }
+  .sus { font-size: 13px; }
+  .sus th, .sus td { padding: 7px 8px; }
+  .sus td.x { font-weight: 700; color: var(--bad); min-width: 90px; }
+  .sus td:nth-child(4) { word-break: break-all; max-width: 110px; }
+  .sus td:nth-child(5), .sus td:nth-child(6), .sus td:nth-child(7) { white-space: nowrap; }
+  .sus td.act { white-space: nowrap; }
+  .sus td.act .btn { display: block; width: 100%; margin: 0 0 4px; }
+  .sus td:nth-child(2) { min-width: 140px; max-width: 220px; }
+  .sus .btn { padding: 5px 10px; font-size: 12px; }
+  .sus tbody tr { cursor: default; }
   tr.details td { background: #f7fee7; cursor: default; }
   .det ul { margin: 4px 0 0 18px; padding: 0; } .det li { margin: 3px 0; }
   .cmp { display: grid; grid-template-columns: auto repeat(4, minmax(90px, auto)); gap: 2px 16px; margin-top: 8px;
@@ -328,6 +345,7 @@
     <div class="opens">
       <button class="btn" id="open-excel">📗 Открыть Excel с результатами</button>
       <button class="btn" id="open-report">🌐 Открыть полный отчёт</button>
+      <button class="btn" id="open-excl">📒 Открыть список исключений</button>
     </div>
     <div id="res-msg"></div>
   </section>
@@ -356,6 +374,21 @@
     <div class="opens hidden" id="acc-opens"><button class="btn" id="acc-open">📗 Открыть книгу по бухгалтерам</button></div>
   </section>
 
+  <section class="card hidden" id="sus-card">
+    <h2>Подозрительные приходы в истории <span class="sub" id="sus-count" style="font-weight:400"></span></h2>
+    <div class="hint" style="margin-top:0">Цена отличается от обычной цены кода (медианы остальных приходов) примерно в 10, 100
+      или 1000 раз — похоже на старую ошибку в нулях или единицах. Если её уже не исправить в 1С, нажмите
+      <b>«Исключить»</b> — она больше не будет искажать историю цен и не будет показываться как проблема.
+      Если цена верная — <b>«Проверено»</b>. Решение один раз записывается в «Исключения.xlsx».</div>
+    <div class="table-wrap" style="margin-top:10px">
+      <table class="sus">
+        <thead><tr><th>Код</th><th>Товар</th><th>Дата</th><th>№ вх.</th><th>Кол-во</th><th>Цена</th><th>Обычная</th><th>Во сколько</th><th></th></tr></thead>
+        <tbody id="sus-body"></tbody>
+      </table>
+    </div>
+    <div id="sus-msg"></div>
+  </section>
+
   <section class="card hidden" id="table-card">
     <h2>Проблемные строки <span class="sub" id="t-count" style="font-weight:400"></span></h2>
     <div class="tools">
@@ -378,7 +411,7 @@
 (function () {
   "use strict";
   var TOKEN = "{{TOKEN}}";
-  var PAGE_NEEDS_SERVER = 9;   // какой версии start.pyw нужна эта страница
+  var PAGE_NEEDS_SERVER = 10;   // какой версии start.pyw нужна эта страница
   var OLD_SERVER = "Запущена старая версия программы (start.pyw). Нажмите «✕ Завершить» вверху страницы " +
                    "и запустите «Запустить сверку.bat» (или start.pyw) снова.";
   if (location.protocol === "file:" || TOKEN.indexOf("{{") === 0) {
@@ -407,9 +440,10 @@
     "ПОЗИЦИЯ НЕ НАЙДЕНА": { cls: "bad", short: "Не найдена" },
     "ПРОВЕРИТЬ": { cls: "warn", short: "Проверить" },
     "НЕТ ФАКТУРЫ": { cls: "none", short: "Нет фактуры" },
-    "OK": { cls: "ok", short: "OK" }
+    "OK": { cls: "ok", short: "OK" },
+    "РАНЕЕ ПРОВЕРЕНО": { cls: "known", short: "Ранее проверено" }
   };
-  var ORDER = ["OK", "ПЕРЕПУТАНЫ СТРОКИ", "ОШИБКА", "ПОЗИЦИЯ НЕ НАЙДЕНА", "ПРОВЕРИТЬ", "НЕТ ФАКТУРЫ"];
+  var ORDER = ["OK", "ПЕРЕПУТАНЫ СТРОКИ", "ОШИБКА", "ПОЗИЦИЯ НЕ НАЙДЕНА", "ПРОВЕРИТЬ", "НЕТ ФАКТУРЫ", "РАНЕЕ ПРОВЕРЕНО"];
   var state = { months: [], selected: {}, rows: [], filter: "ALL", busy: false, result: null };
 
   // ---------- API ----------
@@ -561,7 +595,15 @@
     if (r.excel_error) msg("res-msg", r.excel_error, "err");
     else if (r.bad_pdfs && r.bad_pdfs.length) msg("res-msg", "Не прочитаны PDF: " + r.bad_pdfs.map(function (b) { return b.file + " — " + b.error; }).join("; "), "warn");
     else msg("res-msg", "Готово. Результаты записаны в копию Excel (колонки AV…BM) и в полный отчёт.", "ok");
+    var extra = [];
+    if (r.excl) extra.push("Список исключений: решений " + r.excl + ", из истории цен убрано приходов: " + (r.excl_hist || 0) + ".");
+    if (r.median_ok) extra.push("В пределе по обычной цене кода (медиане): " + r.median_ok + " из " + r.total +
+      " строк — цветными их делает средняя (AK), которую сдвигают другие приходы (пометка в описании).");
+    if (r.zeros) extra.push("Цена в ~10/100/1000 раз от обычной («ошибка в нулях»): " + r.zeros + " строк.");
+    if (extra.length) { var d = document.createElement("div"); d.className = "msg ok"; d.style.background = "#eff6ff";
+      d.style.borderColor = "#bfdbfe"; d.style.color = "#1e3a8a"; d.textContent = extra.join(" "); $("res-msg").appendChild(d); }
     $("open-excel").disabled = !r.excel;
+    renderSuspects(r);
     renderFilters(); renderTable();
     $("res-card").scrollIntoView({ behavior: "smooth" });
     setTimeout(accScan, 50);
@@ -637,8 +679,68 @@
     add("Excel", "h"); add(fmt(r.excel[0], 3)); add(fmt(r.excel[1])); add(fmt(r.excel[2])); add(r.excel[3] || "—");
     if (r.fact) { add("Фактура", "h"); add(fmt(r.fact[0], 3)); add(fmt(r.fact[1])); add(fmt(r.fact[2])); add(r.fact[3] || "—"); }
     td.appendChild(g);
+    if (r.status !== "РАНЕЕ ПРОВЕРЕНО") td.appendChild(rememberBox("row", r.i, r));
     tr.appendChild(td);
     return tr;
+  }
+
+  // ---------- запомнить решение (список исключений) ----------
+  function remember(kind, i, decision, comment) {
+    return api("POST", "/api/remember", { kind: kind, i: i, decision: decision, comment: comment });
+  }
+  function rememberBox(kind, i, r) {
+    var box = document.createElement("div"); box.className = "remember";
+    if (r.remembered) { var s = document.createElement("span"); s.className = "done"; s.textContent = r.remembered; box.appendChild(s); return box; }
+    var c = document.createElement("input"); c.type = "text"; c.placeholder = "Комментарий (необязательно)";
+    var ok = document.createElement("button"); ok.className = "btn"; ok.textContent = "✓ Проверено — цена верная";
+    ok.title = "Больше не показывать эту строку как проблему. В истории цен она остаётся.";
+    var ex = document.createElement("button"); ex.className = "btn"; ex.textContent = "✕ Исключить — старая ошибка";
+    ex.title = "Больше не показывать и не учитывать в истории цен (мин/макс/медиана).";
+    var out = document.createElement("span");
+    var go = function (dec) {
+      ok.disabled = ex.disabled = true;
+      remember(kind, i, dec, c.value).then(function (res) {
+        r.remembered = (dec === "exclude" ? "✕ Исключено" : "✓ Отмечено «проверено»") + " — записано в «" + res.file +
+          "». Со следующей проверки строка будет «Ранее проверено».";
+        box.innerHTML = ""; var s = document.createElement("span"); s.className = "done"; s.textContent = r.remembered; box.appendChild(s);
+      }).catch(function (e) { ok.disabled = ex.disabled = false; out.textContent = e.message; out.style.color = "var(--bad)"; });
+    };
+    ok.onclick = function (e) { e.stopPropagation(); go("checked"); };
+    ex.onclick = function (e) { e.stopPropagation(); go("exclude"); };
+    c.onclick = function (e) { e.stopPropagation(); };
+    box.appendChild(c); box.appendChild(ok); box.appendChild(ex); box.appendChild(out);
+    return box;
+  }
+  function renderSuspects(r) {
+    var list = r.suspects || [], tb = $("sus-body"); tb.innerHTML = ""; msg("sus-msg");
+    show("sus-card", list.length > 0);
+    $("sus-count").textContent = "· " + (r.suspects_total || 0) + (r.suspects_total > list.length ? " (показаны первые " + list.length + ")" : "");
+    list.forEach(function (x) {
+      var tr = document.createElement("tr");
+      var mult = (x.k > 0 ? "↑ в " : "↓ в ") + Math.pow(10, Math.abs(x.k)).toLocaleString("ru-RU") +
+        (x.k > 0 ? " раз выше" : " раз ниже");
+      [x.code, x.name, x.date, x.num, fmt(x.qty, 3) + " " + x.unit, fmt(x.price), fmt(x.med), mult].forEach(function (v, j) {
+        var td = document.createElement("td"); td.textContent = v;
+        if (j === 0) td.className = "code";
+        if (j === 7) td.className = "x";
+        tr.appendChild(td);
+      });
+      var act = document.createElement("td"); act.className = "act";
+      var mk = function (text, dec) {
+        var b = document.createElement("button"); b.className = "btn"; b.textContent = text;
+        b.onclick = function () {
+          act.querySelectorAll("button").forEach(function (y) { y.disabled = true; });
+          remember("suspect", x.i, dec, "").then(function () {
+            act.textContent = dec === "exclude" ? "✕ исключено" : "✓ проверено"; act.style.color = "#1d4ed8";
+          }).catch(function (e) {
+            act.querySelectorAll("button").forEach(function (y) { y.disabled = false; }); msg("sus-msg", e.message);
+          });
+        };
+        act.appendChild(b);
+      };
+      mk("✕ Исключить", "exclude"); mk("✓ Проверено", "checked");
+      tr.appendChild(act); tb.appendChild(tr);
+    });
   }
 
   // ---------- 4. ошибки по бухгалтерам ----------
@@ -739,6 +841,10 @@
   }
   $("open-excel").onclick = function () { openIt("excel"); };
   $("open-report").onclick = function () { openIt("report"); };
+  $("open-excl").onclick = function () {
+    api("POST", "/api/open", { what: "excl" }).then(function () { msg("res-msg", "Список исключений открывается…", "ok"); })
+      .catch(function (e) { msg("res-msg", e.message, "warn"); });
+  };
   $("btn-quit").onclick = function () {
     if (state.busy && !confirm("Идёт проверка. Всё равно завершить?")) return;
     api("POST", "/api/quit").catch(function () {}).then(function () {

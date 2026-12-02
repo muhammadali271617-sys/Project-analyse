@@ -15,13 +15,18 @@
 
 Импортные строки (AA = «имп») не проверяются.
 Колонки AT/AU (комментарии бухгалтера/экономиста) не читаются.
+
+Строки из «Исключения.xlsx» (уже проверенные вручную) не проверяются повторно,
+а приходы с решением «исключить» не учитываются в истории цен — см. isklyucheniya.py.
 """
 
 import argparse
+import bisect
 import collections
 import datetime as dt
 import html
 import logging
+import math
 import re
 import sys
 from pathlib import Path
@@ -29,10 +34,14 @@ from pathlib import Path
 import openpyxl
 import pdfplumber
 
+import isklyucheniya
+
 logging.getLogger("pdfminer").setLevel(logging.ERROR)
 
 # Меняется при каждом обновлении программы — видно на странице, в отчёте и в Excel
-VERSION = "2026-12-02 · v10"
+VERSION = "2026-12-02 · v11"
+
+KNOWN = "РАНЕЕ ПРОВЕРЕНО"   # строка есть в «Исключения.xlsx»
 
 # ---------------------------------------------------------------- допуски
 TOL_QTY = 0.001
@@ -230,7 +239,7 @@ def col(letter):
     return openpyxl.utils.column_index_from_string(letter) - 1
 
 
-COLS = {k: col(k) for k in ["B", "C", "F", "G", "H", "I", "J", "O", "Q", "R", "Z", "AA", "AL",
+COLS = {k: col(k) for k in ["B", "C", "F", "G", "H", "I", "J", "O", "Q", "R", "Y", "Z", "AA", "AL",
                             "AM", "AO", "AP", "AH"]}
 
 
@@ -517,11 +526,13 @@ def _say(progress, text, done=None, total=None):
 
 
 def find_excels(folder):
-    """Excel-файлы в папке (без временных ~$, проверенных копий и книг «Ошибки по бухгалтерам»)."""
+    """Excel-файлы в папке (без временных ~$, проверенных копий, книг «Ошибки по бухгалтерам»
+    и списка исключений)."""
     return sorted(p for p in Path(folder).iterdir()
                   if p.is_file() and p.suffix.lower() in (".xlsx", ".xlsm")
                   and not p.name.startswith("~$") and "проверено" not in p.name.lower()
-                  and not p.name.lower().startswith("ошибки_по_бухгалтерам"))
+                  and not p.name.lower().startswith("ошибки_по_бухгалтерам")
+                  and p.name.lower() != isklyucheniya.FILE_NAME.lower())
 
 
 def is_open_in_excel(path):
@@ -556,8 +567,8 @@ def load_excel(xlsx, sheet=None, progress=None, ask=input):
                 "rn": rn, "code": r[COLS["C"]], "F": r[COLS["F"]], "G": r[COLS["G"]],
                 "H": to_float(r[COLS["H"]]), "I": to_float(r[COLS["I"]]), "J": to_float(r[COLS["J"]]),
                 "O": r[COLS["O"]], "Q": r[COLS["Q"]], "R": str(r[COLS["R"]] or "").strip(),
-                "Z": r[COLS["Z"]], "AL": to_float(r[COLS["AL"]]), "AM": r[COLS["AM"]],
-                "month": month_key(r[COLS["Z"]])})
+                "Y": r[COLS["Y"]], "Z": r[COLS["Z"]], "AL": to_float(r[COLS["AL"]]), "AM": r[COLS["AM"]],
+                "AO": r[COLS["AO"]], "AP": r[COLS["AP"]], "month": month_key(r[COLS["Z"]])})
         # история цен по коду — лист «… (значение)»
         hist = collections.defaultdict(list)
         vs = find_values_sheet(wb)
@@ -568,18 +579,148 @@ def load_excel(xlsx, sheet=None, progress=None, ask=input):
                     continue
                 hist[r[COLS["C"]]].append({"date": r[COLS["Z"]], "supplier": r[COLS["O"]], "R": r[COLS["R"]],
                                            "qty": to_float(r[COLS["H"]]), "unit": r[COLS["G"]],
-                                           "price": to_float(r[COLS["AL"]]), "imp": r[COLS["AA"]]})
+                                           "price": to_float(r[COLS["AL"]]), "imp": r[COLS["AA"]],
+                                           "Y": r[COLS["Y"]], "sum": to_float(r[COLS["J"]]),
+                                           "name": r[COLS["F"]]})
         return {"xlsx": Path(xlsx), "sheets": found, "ws_name": ws_name, "rows": rows, "hist": hist,
                 "months": collections.Counter(x["month"] for x in rows)}
     finally:
         wb.close()
 
 
+# ---------------------------------------------------------------- обычная цена и «ошибка в нулях»
+MAG_TOL = 0.08      # 10^0.08 ≈ 1,2 — «примерно в 10 / 100 / 1000 раз» с допуском ±20 %
+MIN_OTHERS = 2      # обычную цену кода считаем, только если есть хотя бы 2 других прихода
+
+
+def magnitude(ratio):
+    """Во сколько раз цена отличается от обычной, степенью 10: 3 — в ~1000 раз выше,
+    -2 — в ~100 раз ниже, 0 — нет такого отличия."""
+    if not ratio or ratio <= 0:
+        return 0
+    lg = math.log10(ratio)
+    k = round(lg)
+    return k if k and abs(lg - k) <= MAG_TOL else 0
+
+
+def median_without(s, v=None):
+    """Медиана отсортированного списка s; если задано v — без одного такого значения."""
+    i = bisect.bisect_left(s, v) if v is not None else len(s)
+    if v is not None and (i >= len(s) or s[i] != v):
+        i = len(s)                                  # такого значения нет — ничего не убираем
+    n = len(s) - (1 if i < len(s) else 0)
+    if n <= 0:
+        return None
+    g = lambda j: s[j] if j < i else s[j + 1]
+    return g(n // 2) if n % 2 else (g(n // 2 - 1) + g(n // 2)) / 2
+
+
+def times(k):
+    return f"{10 ** abs(k):,}".replace(",", " ")
+
+
+def zeros_note(k, price, med):
+    n = times(k)
+    if k > 0:
+        text = (f"Цена в ~{n} раз выше обычной для этого кода ({fmt(price)} против обычной {fmt(med)}). "
+                f"Похоже на ошибку в нулях: количество меньше в {n} раз (например, тонны вместо кг) "
+                f"или в сумме лишние нули.")
+    else:
+        text = (f"Цена в ~{n} раз ниже обычной для этого кода ({fmt(price)} против обычной {fmt(med)}). "
+                f"Похоже на ошибку в нулях: количество больше в {n} раз (например, граммы вместо кг) "
+                f"или в сумме не хватает нулей.")
+    if abs(k) == 1:
+        text += " Разница в 10 раз бывает и настоящей — проверьте."
+    return text
+
+
+def zeros_short(k):
+    return f"Цена в {times(k)} раз {'выше' if k > 0 else 'ниже'} обычной"
+
+
+def direction(k):
+    return f"{'↑' if k > 0 else '↓'} в {times(k)} раз {'выше' if k > 0 else 'ниже'}"
+
+
+def effective_hist(hist, excl):
+    """История без приходов с решением «исключить». Возвращает (история, сколько убрано)."""
+    if not len(excl):
+        return hist, 0
+    out, n = collections.defaultdict(list), 0
+    for code, h in hist.items():
+        for x in h:
+            if excl.excluded(code, x.get("Y"), x.get("R"), x.get("date"), x.get("qty"), x.get("sum")):
+                n += 1
+            else:
+                out[code].append(x)
+    return out, n
+
+
+def own_price(h, ref, qty):
+    """Цена этого же прихода в истории (по документу 1С и кол-ву) — чтобы не сравнивать строку саму с собой."""
+    ref = isklyucheniya.norm(ref)
+    if not ref:
+        return None
+    for x in h:
+        if x["price"] and isklyucheniya.norm(x.get("Y")) == ref and eq(x["qty"], qty, TOL_QTY):
+            return x["price"]
+    return None
+
+
+def history_suspects(hist):
+    """Приходы в истории, цена которых отличается от обычной для кода в ~10 / 100 / 1000 раз —
+    возможно, старые ошибки. Их достаточно один раз внести в «Исключения»."""
+    out = []
+    for code, h in hist.items():
+        prices = sorted(x["price"] for x in h if x["price"])
+        if len(prices) < MIN_OTHERS + 1:
+            continue
+        for x in h:
+            if not x["price"]:
+                continue
+            med = median_without(prices, x["price"])
+            k = magnitude(x["price"] / med) if med else 0
+            if k:
+                out.append({"code": code, "name": x.get("name"), "date": x.get("date"), "R": x.get("R"),
+                            "Y": x.get("Y"), "qty": x.get("qty"), "unit": x.get("unit"), "sum": x.get("sum"),
+                            "price": x["price"], "med": med, "k": k, "supplier": x.get("supplier"),
+                            "n": len(prices)})
+    out.sort(key=lambda s: (-abs(s["k"]), str(s["code"]),
+                            s["date"] if isinstance(s["date"], dt.datetime) else dt.datetime.min))
+    return out
+
+
+def known_note(e):
+    what = ("исключено — старая ошибка, в истории цен не учитывается" if e["decision"] == isklyucheniya.EXCLUDE
+            else "проверено — цена верная")
+    when = f" {e['added'].strftime('%d.%m.%Y')}" if e.get("added") else ""
+    return (f"Ранее проверено{when} ({what}). Строка {e['row']} в «{isklyucheniya.FILE_NAME}»"
+            + (f": {e['comment']}" if e.get("comment") else "."))
+
+
+def add_warn(res, text, short=""):
+    res["warn"].append(text)
+    res["warn_short"].append(short)
+
+
 def run_check(folder, data, period, progress=None, report_path=None, excel_out=None, write_excel=True):
     """Сверка цветных строк за период с фактурами из папки. Возвращает всё для отчётов и интерфейса."""
     folder = Path(folder)
-    xlsx, ws_name, hist = data["xlsx"], data["ws_name"], data["hist"]
+    xlsx, ws_name, hist_all = data["xlsx"], data["ws_name"], data["hist"]
     rows = [x for x in data["rows"] if x["month"] in period]
+
+    # список исключений: уже проверенные строки и старые ошибки, которые не учитываем в истории цен
+    try:
+        excl = isklyucheniya.load(xlsx.parent)
+    except isklyucheniya.ExclusionError as e:
+        raise CheckError(str(e))
+    hist, excl_hist = effective_hist(hist_all, excl)
+    sorted_prices = {}
+
+    def prices_of(code):
+        if code not in sorted_prices:
+            sorted_prices[code] = sorted(x["price"] for x in hist.get(code, []) if x["price"])
+        return sorted_prices[code]
 
     # фактуры (только PDF в самой папке)
     pdfs = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() == ".pdf")
@@ -600,13 +741,42 @@ def run_check(folder, data, period, progress=None, report_path=None, excel_out=N
 
     results, missing = [], collections.defaultdict(list)
     for x in rows:
-        res = {"row": x, "inv": None, "match": None, "warn": []}
+        res = {"row": x, "inv": None, "match": None, "warn": [], "warn_short": [], "info": []}
+        known, stale = excl.find(x["code"], x.get("Y"), x["R"], x["Z"], x["H"], x["J"])
+        if known:
+            res.update(status=KNOWN, known=known, note=known_note(known), short="")
+            results.append(res)
+            continue
+        if stale:
+            add_warn(res, f"Решение из «{isklyucheniya.FILE_NAME}» (строка {stale['row']}) устарело: цифры в 1С "
+                          f"изменились (было кол-во {fmt(stale['qty'], 3)}, сумма {fmt(stale['sum'])}). Проверьте строку снова.")
         dups = sig_rows[(x["code"], x["R"], norm_num(x["Q"]), x["H"], x["I"], x["J"])]
         if len(dups) > 1:
-            res["warn"].append("Дубль строки: такие же строки " + ", ".join(str(n) for n in dups if n != x["rn"]))
+            add_warn(res, "Дубль строки: такие же строки " + ", ".join(str(n) for n in dups if n != x["rn"]),
+                     "Дубль строки")
         eb, _, _ = unit_info(x["G"])
         if eb == "шт" and x["H"] is not None and abs(x["H"] - round(x["H"])) > 1e-9:
-            res["warn"].append(f"Дробное количество в штуках: {fmt(x['H'], 3)} {x['G']}")
+            add_warn(res, f"Дробное количество в штуках: {fmt(x['H'], 3)} {x['G']}", "Дробные штуки")
+        # цена в ~10 / 100 / 1000 раз отличается от обычной цены кода (без этой строки и без исключённых)
+        s_prices = prices_of(x["code"])
+        al = x.get("AL")
+        if al and al > 0 and s_prices:
+            own = own_price(hist.get(x["code"], []), x.get("Y"), x["H"])
+            med_o = median_without(s_prices, own)
+            n_others = len(s_prices) - (1 if own else 0)
+            k = magnitude(al / med_o) if med_o and n_others >= MIN_OTHERS else 0
+            if k:
+                res["zeros"] = k
+                add_warn(res, zeros_note(k, al, med_o), zeros_short(k))
+            # строка цветная из-за средней (AK), а от обычной цены (медианы) она в пределе
+            med = median_without(s_prices)
+            ao, ap = x.get("AO"), x.get("AP")
+            if med and isinstance(ao, (int, float)) and isinstance(ap, (int, float)):
+                dm = al / med - 1
+                if ao <= dm <= ap:
+                    res["median_ok"] = True
+                    res["info"].append(f"ℹ От обычной цены кода (медиана {fmt(med)}) строка в пределе ({dm:+.0%}). "
+                                       f"Цветной её делает средняя (AK), которую сдвигают другие приходы кода.")
         cands = by_num.get(norm_num(strip_brackets(x["R"])), [])
         qn = norm_num(x["Q"])
         same_contract = [i for i in cands if i["contract"] and norm_num(i["contract"]) in qn]
@@ -631,9 +801,15 @@ def run_check(folder, data, period, progress=None, report_path=None, excel_out=N
         res["short"] = short_problem(res)
         results.append(res)
 
+    _say(progress, "Ищу подозрительные приходы в истории…")
+    suspects = history_suspects(hist)
+    extra = {"excl": len(excl), "excl_hist": excl_hist, "suspects": suspects,
+             "median_ok": sum(1 for r in results if r.get("median_ok")),
+             "zeros": sum(1 for r in results if r.get("zeros"))}
+
     out = Path(report_path) if report_path else folder / f"отчет_сверки_{ws_name}.html"
     _say(progress, "Сохраняю отчёт…")
-    write_html(out, xlsx.name, ws_name, period, results, missing, bad_pdfs, invoices, hist)
+    write_html(out, xlsx.name, ws_name, period, results, missing, bad_pdfs, invoices, hist, extra)
 
     dst, excel_error, legacy_bk = None, None, 0
     if write_excel:
@@ -647,13 +823,15 @@ def run_check(folder, data, period, progress=None, report_path=None, excel_out=N
             excel_error = (f"Не удалось сохранить «{dst.name}» — этот файл открыт в Excel. "
                            f"Закройте его и запустите проверку снова.")
             dst = None
-    return {"results": results, "missing": missing, "bad_pdfs": bad_pdfs, "invoices": invoices,
-            "report": out, "excel": dst, "excel_error": excel_error, "legacy_bk": legacy_bk, "period": period, "ws_name": ws_name,
-            "counts": collections.Counter(r["status"] for r in results)}
+    return dict(extra, results=results, missing=missing, bad_pdfs=bad_pdfs, invoices=invoices,
+                report=out, excel=dst, excel_error=excel_error, legacy_bk=legacy_bk, period=period, ws_name=ws_name,
+                counts=collections.Counter(r["status"] for r in results), excl_file=isklyucheniya.path_for(xlsx.parent))
 
 
 def short_problem(r):
     """Коротко, в чём проблема (колонка «Проблема»)."""
+    if r["status"] == KNOWN:
+        return ""
     m, f = r.get("match"), set()
     if m:
         f = m["flags"]
@@ -676,8 +854,7 @@ def short_problem(r):
         parts.append("Сумма от другой позиции")
     if "price_other" in f:
         parts.append("Цена от другой позиции")
-    for w in r["warn"]:
-        parts.append("Дубль строки" if w.startswith("Дубль") else "Дробные штуки")
+    parts += [w for w in r.get("warn_short", []) if w]
     return ", ".join(parts)
 
 
@@ -723,6 +900,9 @@ def main():
     print(f"Отчёт: {res['report']}")
     if res["excel"]:
         print(f"Excel: {res['excel']}")
+    if res["suspects"]:
+        print(f"Подозрительных приходов в истории (цена в ~10/100/1000 раз от обычной): {len(res['suspects'])} — "
+              f"см. отчёт; старые ошибки внесите в «{isklyucheniya.FILE_NAME}»")
     if res["legacy_bk"]:
         print(f"Убрана старая формула H=BH, I=BI, J=BJ из колонки BK: {res['legacy_bk']} строк "
               f"(правильная проверка — в BM)")
@@ -732,8 +912,9 @@ def main():
 
 # ---------------------------------------------------------------- HTML-отчёт
 STATUS_CLS = {"OK": "ok", "ПРОВЕРИТЬ": "warn", "ОШИБКА": "bad", "ПЕРЕПУТАНЫ СТРОКИ": "bad",
-              "ПОЗИЦИЯ НЕ НАЙДЕНА": "bad", "НЕТ ФАКТУРЫ": "none"}
-SEVERITY = {"ПЕРЕПУТАНЫ СТРОКИ": 0, "ОШИБКА": 1, "ПОЗИЦИЯ НЕ НАЙДЕНА": 2, "ПРОВЕРИТЬ": 3, "OK": 5, "НЕТ ФАКТУРЫ": 6}
+              "ПОЗИЦИЯ НЕ НАЙДЕНА": "bad", "НЕТ ФАКТУРЫ": "none", KNOWN: "known"}
+SEVERITY = {"ПЕРЕПУТАНЫ СТРОКИ": 0, "ОШИБКА": 1, "ПОЗИЦИЯ НЕ НАЙДЕНА": 2, "ПРОВЕРИТЬ": 3, "OK": 5, "НЕТ ФАКТУРЫ": 6,
+            KNOWN: 7}
 
 
 def is_problem(r):
@@ -779,7 +960,8 @@ def price_history_html(code, hist, cur_rn_price):
             + rows + "</table></details>")
 
 
-def write_html(out, xlsx_name, ws_name, period, results, missing, bad_pdfs, invoices, hist):
+def write_html(out, xlsx_name, ws_name, period, results, missing, bad_pdfs, invoices, hist, extra=None):
+    extra = extra or {}
     c = collections.Counter(r["status"] for r in results)
     problems = [r for r in results if is_problem(r)]
     by_code = collections.OrderedDict()
@@ -797,6 +979,7 @@ def write_html(out, xlsx_name, ws_name, period, results, missing, bad_pdfs, invo
         if r.get("note"):
             parts.append(f"<li>{esc(r['note'])}</li>")
         parts += [f"<li class='w'>⚠ {esc(w)}</li>" for w in r["warn"]]
+        parts += [f"<li>{esc(n)}</li>" for n in r.get("info", [])]
         inv_line = ""
         if inv and m and m["item"]:
             it = m["item"]
@@ -828,6 +1011,18 @@ def write_html(out, xlsx_name, ws_name, period, results, missing, bad_pdfs, invo
         f"<td class='small'>{', '.join(map(str, v[:15]))}{' …' if len(v) > 15 else ''}</td></tr>"
         for (o, q, rr), v in sorted(missing.items(), key=lambda kv: (str(kv[0][0]), str(kv[0][2]))))
     bad_rows = "".join(f"<tr><td>{esc(b['file'])}</td><td>{esc(b['error'])}</td></tr>" for b in bad_pdfs)
+    suspects = extra.get("suspects", [])
+    sus_rows = "".join(
+        f"<tr><td class='cd'>{esc(x['code'])}</td><td>{esc(x['name'])}</td><td>{fmt_date(x['date'])}</td>"
+        f"<td>{esc(x['R'])}</td><td class='n'>{fmt(x['qty'], 3)} {esc(x['unit'])}</td><td class='n'>{fmt(x['price'])}</td>"
+        f"<td class='n'>{fmt(x['med'])}</td><td class='n'><b>{direction(x['k'])}</b></td>"
+        f"<td class='small'>{esc(x['Y'])}</td></tr>" for x in suspects[:500])
+    excl_line = (f"Список исключений «{isklyucheniya.FILE_NAME}»: решений {extra.get('excl', 0)}, "
+                 f"из истории цен убрано приходов: {extra.get('excl_hist', 0)}, "
+                 f"строк «ранее проверено»: {c.get(KNOWN, 0)}.")
+    med_line = (f"В пределе по обычной цене кода (медиане): {extra.get('median_ok', 0)} из {len(results)} цветных строк — "
+                f"цветными их делает средняя (AK), которую сдвигают другие приходы. "
+                f"Цена в ~10/100/1000 раз от обычной: {extra.get('zeros', 0)} строк.")
 
     stat = lambda k, cls: f"<div class='stat {cls}'><b>{c.get(k, 0)}</b><span>{k.lower()}</span></div>"
     now = dt.datetime.now().strftime("%d.%m.%Y %H:%M")
@@ -850,6 +1045,7 @@ h1{{margin:0;font-size:30px;background:linear-gradient(90deg,#a5f3fc,#c4b5fd 45%
 .stat{{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.03)}}
 .stat b{{display:block;font-size:28px}} .stat span{{color:var(--mu)}}
 .stat.ok b{{color:var(--ok)}} .stat.bad b{{color:var(--bad)}} .stat.warn b{{color:var(--warn)}} .stat.none b{{color:var(--none)}}
+.stat.known b{{color:#93c5fd}}
 h2{{margin:0 0 12px;font-size:21px}}
 .code{{border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:14px;padding:16px 18px;
 margin-bottom:16px;background:var(--card)}}
@@ -883,7 +1079,7 @@ color:var(--tx);font:inherit;margin-bottom:14px}}
 <div class="card"><div class="stats">
 <div class="stat"><b>{len(results)}</b><span>цветных строк</span></div>
 {stat('OK', 'ok')}{stat('ПЕРЕПУТАНЫ СТРОКИ', 'bad')}{stat('ОШИБКА', 'bad')}{stat('ПОЗИЦИЯ НЕ НАЙДЕНА', 'bad')}
-{stat('ПРОВЕРИТЬ', 'warn')}{stat('НЕТ ФАКТУРЫ', 'none')}
+{stat('ПРОВЕРИТЬ', 'warn')}{stat('НЕТ ФАКТУРЫ', 'none')}{stat(KNOWN, 'known')}
 <div class="stat warn"><b>{len(by_code)}</b><span>кодов с проблемами</span></div>
 </div>
 <ul class="legend small" style="margin-top:14px">
@@ -891,7 +1087,9 @@ color:var(--tx);font:inherit;margin-bottom:14px}}
 <li><b>ОШИБКА</b> — товар найден, но кол-во / цена / сумма отличаются (или взято с НДС).</li>
 <li><b>ПОЗИЦИЯ НЕ НАЙДЕНА</b> — в фактуре нет такого товара ни по названию, ни по числам.</li>
 <li><b>ПРОВЕРИТЬ</b> — числа совпадают, но другая единица измерения или непохожее название.</li>
-<li>⚠ — дубли строк и дробные штуки.</li></ul></div>
+<li><b>РАНЕЕ ПРОВЕРЕНО</b> — строка есть в «Исключения.xlsx», повторно не проверяется.</li>
+<li>⚠ — дубли строк, дробные штуки, цена в ~10/100/1000 раз от обычной («ошибка в нулях»).</li></ul>
+<p class="small">{esc(excl_line)}<br>{esc(med_line)}</p></div>
 
 <div class="card"><h2>Коды с проблемами ({len(by_code)})</h2>
 <input id="q" placeholder="Поиск по коду или названию…" oninput="
@@ -902,6 +1100,15 @@ s.style.display=s.dataset.search.indexOf(v)>=0?'':'none'}})">
 
 <div class="card"><h2>Нет фактуры — скачать из Didox ({len(missing)})</h2>
 <table><tr><th>Поставщик</th><th>Договор</th><th>Номер</th><th>Строк</th><th>Строки Excel</th></tr>{miss_rows}</table></div>
+
+<div class="card"><h2>Подозрительные приходы в истории ({len(suspects)})</h2>
+<p class="small">Цена отличается от обычной цены кода (медианы остальных приходов) примерно в 10, 100 или 1000 раз —
+возможно, старая ошибка в нулях или единицах. Если её уже не исправить в 1С — один раз добавьте её
+в «{esc(isklyucheniya.FILE_NAME)}» с решением «исключить» (на странице программы — кнопкой), и она больше не будет
+искажать историю цен. Если цена верная — решение «проверено».</p>
+{('<table><tr><th>Код</th><th>Товар</th><th>Дата</th><th>№ вх.</th><th>Кол-во</th><th>Цена</th><th>Обычная</th>'
+  '<th>Во сколько раз</th><th>Документ 1С</th></tr>' + sus_rows + '</table>') if suspects else '<p class="muted">Не найдено.</p>'}
+</div>
 
 <div class="card"><h2>PDF, не соответствующие стандарту ({len(bad_pdfs)})</h2>
 {('<table><tr><th>Файл</th><th>Причина</th></tr>' + bad_rows + '</table>') if bad_pdfs else '<p class="muted">Все PDF прочитаны.</p>'}

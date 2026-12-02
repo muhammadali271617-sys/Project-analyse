@@ -30,7 +30,7 @@ IDLE_EXIT_SEC = 15 * 60
 APP_ID = "sverka-faktur"
 # Версия самой программы-сервера (start.pyw). Страница сверяет её со своей —
 # если они разные, значит в памяти работает старая start.pyw и её нужно перезапустить.
-SERVER_VERSION = 9
+SERVER_VERSION = 10
 
 # pythonw.exe запускается без консоли: sys.stdout/stderr = None, любой print упал бы
 if sys.stdout is None or sys.stderr is None:
@@ -49,6 +49,9 @@ def log(msg):
 
 
 # ---------------------------------------------------------------- библиотеки
+MODULES = ("sverka", "excel_writer", "po_buhgalteram", "isklyucheniya")
+
+
 def check_libs():
     missing = []
     for mod in ("openpyxl", "pdfplumber"):
@@ -59,7 +62,7 @@ def check_libs():
     if missing:
         return ("Не установлены библиотеки: " + ", ".join(missing) + ". Откройте командную строку и "
                 "выполните:  py -m pip install pdfplumber openpyxl  — затем запустите программу снова.")
-    for mod in ("sverka", "excel_writer", "po_buhgalteram"):
+    for mod in MODULES:
         if not (HERE / f"{mod}.py").exists():
             return f"Рядом с start.pyw нет файла {mod}.py. Положите все файлы программы в одну папку."
     return None
@@ -81,8 +84,7 @@ _loaded_mtimes = {}
 
 
 def _mtimes():
-    return {n: (HERE / f"{n}.py").stat().st_mtime for n in ("sverka", "excel_writer", "po_buhgalteram")
-            if (HERE / f"{n}.py").exists()}
+    return {n: (HERE / f"{n}.py").stat().st_mtime for n in MODULES if (HERE / f"{n}.py").exists()}
 
 
 def reload_if_changed():
@@ -94,7 +96,7 @@ def reload_if_changed():
     now = _mtimes()
     if now != _loaded_mtimes:
         import importlib
-        for mod in ("excel_writer", "po_buhgalteram"):
+        for mod in ("isklyucheniya", "excel_writer", "po_buhgalteram"):
             if mod in sys.modules:
                 importlib.reload(sys.modules[mod])
         sverka = importlib.reload(sverka)
@@ -201,14 +203,15 @@ def do_scan(folder, excel=None, sheet=None):
     return job
 
 
-def row_json(r):
+def row_json(r, i):
     x, m, inv = r["row"], r["match"], r["inv"]
     notes = list(m["notes"]) if m else []
     if r.get("note"):
         notes.append(r["note"])
     notes += ["⚠ " + w for w in r["warn"]]
+    notes += r.get("info", [])
     it = m["item"] if m else None
-    return {"status": r["status"], "rn": x["rn"], "code": str(x["code"]), "name": str(x["F"] or ""),
+    return {"i": i, "status": r["status"], "rn": x["rn"], "code": str(x["code"]), "name": str(x["F"] or ""),
             "supplier": str(x["O"] or ""), "num": x["R"], "short": r.get("short", ""),
             "notes": notes, "warn": bool(r["warn"]),
             "invoice": (f"{inv['file']}, поз. {it['no']}" if inv and it else (inv["file"] if inv else "")),
@@ -234,16 +237,65 @@ def do_run(period):
             raise sverka.CheckError(f"Файл «{dst.name}» открыт в Excel. Закройте его — программа "
                                     f"запишет в него новые результаты.")
         res = sverka.run_check(folder, data, period, progress)
+        res["excel_file_folder"] = data["xlsx"].parent
         ST.last = res
-        rows = [row_json(r) for r in res["results"] if r["status"] != "OK" or r["warn"]]
+        rows = [row_json(r, i) for i, r in enumerate(res["results"]) if r["status"] != "OK" or r["warn"]]
         rows.sort(key=lambda r: (sverka.SEVERITY.get(r["status"], 9), r["rn"]))
         return {"counts": dict(res["counts"]), "total": len(res["results"]), "rows": rows,
                 "report": str(res["report"]), "excel": str(res["excel"]) if res["excel"] else None,
                 "excel_error": res["excel_error"], "missing": len(res["missing"]),
                 "bad_pdfs": [{"file": b["file"], "error": b["error"]} for b in res["bad_pdfs"]],
                 "invoices": len(res["invoices"]),
-                "period": [sverka.month_name(p) for p in sorted(period)]}
+                "period": [sverka.month_name(p) for p in sorted(period)],
+                "excl": res.get("excl", 0), "excl_hist": res.get("excl_hist", 0),
+                "median_ok": res.get("median_ok", 0), "zeros": res.get("zeros", 0),
+                "suspects": [suspect_json(x, i) for i, x in enumerate(res.get("suspects", [])[:300])],
+                "suspects_total": len(res.get("suspects", []))}
     return job
+
+
+def suspect_json(x, i):
+    d = x.get("date")
+    return {"i": i, "code": str(x["code"]), "name": str(x.get("name") or ""), "num": str(x.get("R") or ""),
+            "date": d.strftime("%d.%m.%Y") if hasattr(d, "strftime") else str(d or ""),
+            "qty": x.get("qty"), "unit": str(x.get("unit") or ""), "price": x["price"], "med": x["med"],
+            "k": x["k"], "supplier": str(x.get("supplier") or "")}
+
+
+def do_remember(data):
+    """Записывает решение в «Исключения.xlsx»: по строке проверки или по подозрительному приходу истории."""
+    import isklyucheniya
+    last = ST.last
+    if not last:
+        raise sverka.CheckError("Сначала выполните проверку.")
+    try:
+        i = int(data.get("i"))
+    except (TypeError, ValueError):
+        raise sverka.CheckError("Неверный запрос.")
+    decision = isklyucheniya.EXCLUDE if data.get("decision") == "exclude" else isklyucheniya.CHECKED
+    comment = str(data.get("comment") or "").strip()[:500]
+    if data.get("kind") == "suspect":
+        sus = last.get("suspects") or []
+        if not 0 <= i < len(sus):
+            raise sverka.CheckError("Приход не найден — выполните проверку ещё раз.")
+        x = sus[i]
+        item = {"code": x["code"], "name": x.get("name"), "ref": x.get("Y"), "num": x.get("R"), "date": x.get("date"),
+                "qty": x.get("qty"), "sum": x.get("sum"), "decision": decision,
+                "comment": comment or sverka.zeros_short(x["k"])}
+    else:
+        res = last.get("results") or []
+        if not 0 <= i < len(res):
+            raise sverka.CheckError("Строка не найдена — выполните проверку ещё раз.")
+        x = res[i]["row"]
+        item = {"code": x["code"], "name": x.get("F"), "ref": x.get("Y"), "num": x.get("R"), "date": x.get("Z"),
+                "qty": x.get("H"), "sum": x.get("J"), "decision": decision,
+                "comment": comment or (res[i].get("short") or "")}
+    try:
+        path = isklyucheniya.add(last["excel_file_folder"], [item])
+    except isklyucheniya.ExclusionError as e:
+        raise sverka.CheckError(str(e))
+    log(f"Исключения: {decision} {item['code']} {item.get('num')}")
+    return {"ok": True, "file": path.name, "decision": decision}
 
 
 def checked_copy():
@@ -411,9 +463,19 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/acc-build":
                 ok = start_job("acc-build", do_acc_build(data.get("months")))
                 return self.send_json({"started": ok} if ok else {"error": "Уже выполняется другая операция."})
+            if self.path == "/api/remember":
+                return self.send_json(do_remember(data))
             if self.path == "/api/open":
                 what = data.get("what")
                 last = ST.last
+                if what == "excl":
+                    folder = Path(last["excel_file_folder"]) if last else Path(ST.folder)
+                    path = folder / "Исключения.xlsx"
+                    if not path.exists():
+                        return self.send_json({"error": "Списка исключений ещё нет — он появится после первого "
+                                                        "«Проверено» или «Исключить»."}, 400)
+                    open_file(path)
+                    return self.send_json({"ok": True})
                 if what == "acc":
                     path = ST.acc_path
                     if not path or not Path(path).exists():
