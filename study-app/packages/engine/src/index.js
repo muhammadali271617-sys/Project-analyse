@@ -19,6 +19,7 @@ import './content/23_x2_inv_ppe_int.js';
 import './content/24_x2_acc_rec_prov_cap.js';
 import './content/25_x2_ctl_bank_err_tb.js';
 import './content/26_x2_incr_fs_scf_ias10.js';
+import './content/27_x2_cons_ratio_rev_reval.js';
 export * from './core.js';
 export * from './reference.js';
 export * from './diversity.js';
