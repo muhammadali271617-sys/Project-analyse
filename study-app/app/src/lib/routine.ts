@@ -5,7 +5,8 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { TOPICS, getQ, localizeQ, poolSize, topicFor, topicById, type Question } from './engine';
-import { dayKey, dueMistakes, missionDone, questionFromId, weakTopics, type Progress } from './progress';
+import { dayKey, dueMistakes, familyOf, missionDone, questionFromId, weakTopics, type Progress } from './progress';
+const DAY_MS = 24 * 3600 * 1000;
 
 export type Routine = {
   wake: number; // hour
@@ -165,14 +166,22 @@ export async function setupQuizCategory(lang = 'ru') {
 }
 
 /** A pool of short questions for the screen-on service, already in the learner's language. */
-export function lockPool(p: Progress, lang: string, n = 40, now = Date.now()) {
+export function lockPool(p: Progress, lang: string, n = 80, now = Date.now()) {
   const tx = (ru: string, uz: string, en: string) => (lang === 'uz' ? uz : lang === 'en' ? en : ru);
   const out: import('../../modules/lock-quiz/src').LockQ[] = [];
+  // One question per family, and nothing the learner answered in the last 2 days (except due mistakes).
   const seen = new Set<string>();
-  for (let k = 0; out.length < n && k < n * 3; k++) {
+  const recent = new Set(
+    Object.entries(p.ans)
+      .filter(([id, r]) => !id.includes('|p:') && now - r.last < 2 * DAY_MS && (r.fixed || r.due > now))
+      .map(([id]) => familyOf(id)),
+  );
+  for (let k = 0; out.length < n && k < n * 4; k++) {
     const q = lockQuestion(p, Math.floor(now / 1000) + k * 7919, lang);
-    if (!q || seen.has(q.q.id)) continue;
-    seen.add(q.q.id);
+    if (!q) continue;
+    const fam = familyOf(q.q.id);
+    if (seen.has(fam) || recent.has(fam)) continue;
+    seen.add(fam);
     const topic = topicFor(q.q.tid, lang);
     out.push({
       id: q.q.id,

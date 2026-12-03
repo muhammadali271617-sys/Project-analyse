@@ -208,7 +208,17 @@ export function dueMistakes(p: Progress, now = Date.now()): string[] {
   return Object.entries(p.ans)
     .filter(([id, r]) => !r.fixed && r.due <= now && (!isPackId(id) || !!packQuestion(id)))
     .sort((a, b) => a[1].due - b[1].due)
-    .map(([id]) => id);
+    .map(([id]) => id)
+    .filter(
+      (
+        (used) => (id: string) => {
+          const f = isPackId(id) ? id : familyOf(id);
+          if (used.has(f)) return false; // one variant of a family per session is enough
+          used.add(f);
+          return true;
+        }
+      )(new Set<string>()),
+    );
 }
 
 export function levelFor(p: Progress, tid: string): number {
@@ -218,13 +228,53 @@ export function levelFor(p: Progress, tid: string): number {
   return acc < 0.6 ? 1 : acc < 0.8 ? 2 : 3;
 }
 
-function unseen(p: Progress, tid: string, L: number, count: number, salt: number, taken: Set<string>): string[] {
+/**
+ * A question "family": the same wording with only the numbers changed, or the same statement with other
+ * distractors. Generated pools hold many variants of one family, so selection works on families, not ids,
+ * and the learner does not meet the same question again and again.
+ */
+const _fam = new Map<string, string>();
+const strip = (s: unknown) => String(s ?? '').replace(/<[^>]+>/g, '').replace(/[\d.,$%()\-−]+/g, '#').replace(/\s+/g, ' ').trim();
+export function familyOf(id: string): string {
+  let f = _fam.get(id);
+  if (f !== undefined) return f;
+  const q = questionFromId(id);
+  const right = q.k === 'mcq' && Array.isArray(q.o) && typeof q.a === 'number' ? strip(q.o[q.a]) : '';
+  f = `${id.split('|')[0]}|${strip(q.q).slice(0, 400)}|${right}`;
+  _fam.set(id, f);
+  return f;
+}
+
+const REST = 3 * DAY; // a family seen within this time is not offered again as "new"
+
+/** Families answered so far, with the time of the latest attempt. */
+function seenFamilies(p: Progress): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const [id, r] of Object.entries(p.ans)) {
+    if (isPackId(id)) continue;
+    const f = familyOf(id);
+    if ((m.get(f) ?? 0) < r.last) m.set(f, r.last);
+  }
+  return m;
+}
+
+function unseen(p: Progress, tid: string, L: number, count: number, salt: number, taken: Set<string>, fams = seenFamilies(p), now = Date.now()): string[] {
   const n = poolSize(tid, L);
   const out: string[] = [];
   const start = Math.abs(salt) % Math.max(n, 1);
-  for (let k = 0; k < n && out.length < count; k++) {
-    const id = `${tid}|${L}|${(start + k) % n}`;
-    if (!p.ans[id] && !taken.has(id)) out.push(id);
+  const used = new Set([...taken].map((id) => (isPackId(id) ? id : familyOf(id))));
+  // Pass 1: families never met. Pass 2: families met, but rested for 3+ days (new numbers, same idea).
+  for (const pass of [0, 1]) {
+    for (let k = 0; k < n && out.length < count; k++) {
+      const id = `${tid}|${L}|${(start + k) % n}`;
+      if (p.ans[id] || taken.has(id)) continue;
+      const f = familyOf(id);
+      if (used.has(f)) continue;
+      const last = fams.get(f);
+      if (pass === 0 ? last !== undefined : last === undefined || now - last < REST) continue;
+      used.add(f);
+      out.push(id);
+    }
   }
   return out;
 }
@@ -239,34 +289,48 @@ export function weakTopics(p: Progress, limit = 3) {
 /** Режим «Сегодня»: повтор ошибок, слабая тема и новые вопросы вперемешку, около 15–20 минут. */
 export function buildToday(p: Progress, now = Date.now()): string[] {
   const taken = new Set<string>();
+  const fams = seenFamilies(p);
   const add = (ids: string[]) => ids.forEach((id) => taken.add(id));
   add(dueMistakes(p, now).slice(0, 6));
   const weak = weakTopics(p, 1)[0]?.t.id;
-  if (weak) add(unseen(p, weak, levelFor(p, weak), 5, now, taken));
+  if (weak) add(unseen(p, weak, levelFor(p, weak), 5, now, taken, fams, now));
   const seed = Math.floor(now / 60000);
   for (let k = 0; taken.size < 18 && k < TOPICS.length * 2; k++) {
     const t = TOPICS[(seed * 7 + k * 11) % TOPICS.length].id;
-    add(unseen(p, t, levelFor(p, t), 1, seed + k, taken));
+    add(unseen(p, t, levelFor(p, t), 1, seed + k, taken, fams, now));
   }
   return interleave([...taken]);
 }
 
 export function buildTopic(p: Progress, tid: string, L: number, count = 10, now = Date.now()): string[] {
-  const ids = unseen(p, tid, L, count, Math.floor(now / 60000), new Set());
+  const ids = unseen(p, tid, L, count, Math.floor(now / 60000), new Set(), seenFamilies(p), now);
   if (ids.length >= count) return ids;
-  // Пул исчерпан: добираем давно не виденные, начиная с ошибок.
+  // Пул исчерпан: добираем давно не виденные, начиная с ошибок, по одному на семейство и не моложе суток.
+  const used = new Set(ids.map(familyOf));
   const old = Object.entries(p.ans)
-    .filter(([id]) => id.startsWith(`${tid}|${L}|`))
+    .filter(([id, r]) => id.startsWith(`${tid}|${L}|`) && now - r.last > DAY)
     .sort((a, b) => Number(a[1].lastOk) - Number(b[1].lastOk) || a[1].last - b[1].last)
-    .map(([id]) => id);
+    .map(([id]) => id)
+    .filter((id) => {
+      const f = familyOf(id);
+      if (used.has(f)) return false;
+      used.add(f);
+      return true;
+    });
   return [...ids, ...old].slice(0, count);
 }
 
-/** How many hand-written + generated questions the learner has not seen yet, across all pools. */
+/** How many different questions (families, not number variants) the learner has not met yet. */
+let _allFams: Set<string> | null = null;
 export function unseenCount(p: Progress): number {
-  let total = 0;
-  for (const t of TOPICS) for (const L of [1, 2, 3, 4]) total += poolSize(t.id, L);
-  return total - Object.keys(p.ans).filter((id) => !isPackId(id)).length;
+  if (!_allFams) {
+    _allFams = new Set();
+    for (const t of TOPICS) for (const L of [1, 2, 3, 4]) for (let i = 0; i < poolSize(t.id, L); i++) _allFams.add(familyOf(`${t.id}|${L}|${i}`));
+  }
+  const seen = seenFamilies(p);
+  let n = 0;
+  for (const f of _allFams) if (!seen.has(f)) n++;
+  return n;
 }
 
 // Spread topics so two questions of the same topic rarely follow each other.
