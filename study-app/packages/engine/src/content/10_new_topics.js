@@ -43,7 +43,7 @@ G('rev', '12', 'deposit received', ST('Revenue (IFRS 15)'), function (r) {
 }, 2);
 
 G('rev', '34', 'allocation of price', ST('Revenue (IFRS 15)'), function (r, L) {
-  const a = r.int(2, 9), b = r.int(1, 5), k = r.pick([1000, 2000, 500]), m = r.pick([800, 900, 1600, 400]);
+  const a = r.int(2, 9), b = r.int(1, 5), k = r.pick([1000, 2000, 500]), m = k * r.pick([0.8, 0.85, 0.9, 0.95]); // package discount 5–20%
   const sp1 = a * k, sp2 = b * k, T = (a + b) * m;
   if (T >= sp1 + sp2) return null;
   const rv1 = a * m, rv2 = b * m, yrs = r.pick([1, 2]);

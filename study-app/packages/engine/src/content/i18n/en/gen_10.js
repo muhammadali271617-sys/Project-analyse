@@ -99,5 +99,6 @@ export default {
     "P bought #% of S’s # thousand shares ($#). Consideration: cash # + # thousand P shares (market price $#) ($#). At the acquisition date S had: share capital # retained earnings #. The fair value of S’s building exceeded its carrying amount by # (remaining life # years). The acquisition was # year ago. NCI is measured at fair value: $# per S share.",
     "P bought #% of S’s # thousand shares ($#). Consideration: cash # ($#). At the acquisition date S had: share capital # retained earnings #. The acquisition was # years ago. NCI is measured at fair value: $# per S share.",
     "P bought #% of S’s # thousand shares ($#). Consideration: cash # + # thousand P shares (market price $#) ($#). At the acquisition date S had: share capital # retained earnings #. The acquisition was # year ago. NCI is measured at fair value: $# per S share.",
+    "Eliminate the intra-group balance #."
   ],
 };

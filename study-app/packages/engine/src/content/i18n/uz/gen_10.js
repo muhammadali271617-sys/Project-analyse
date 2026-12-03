@@ -99,5 +99,6 @@ export default {
     "P S aksiyalarining #% ini sotib oldi (jami # ming aksiya) ($#). Consideration: cash # + P ning # ming aksiyasi (bozor narxi $#) ($#). Sotib olish sanasida S da: share capital # retained earnings #. S binosining fair value’si carrying amount’dan # ga yuqori edi (qolgan muddat # yil). Sotib olish # yil oldin bo‘lgan. NCI fair value bo‘yicha baholanadi: S ning bir aksiyasi uchun $#.",
     "P S aksiyalarining #% ini sotib oldi (jami # ming aksiya) ($#). Consideration: cash # ($#). Sotib olish sanasida S da: share capital # retained earnings #. Sotib olish # yil oldin bo‘lgan. NCI fair value bo‘yicha baholanadi: S ning bir aksiyasi uchun $#.",
     "P S aksiyalarining #% ini sotib oldi (jami # ming aksiya) ($#). Consideration: cash # + P ning # ming aksiyasi (bozor narxi $#) ($#). Sotib olish sanasida S da: share capital # retained earnings #. Sotib olish # yil oldin bo‘lgan. NCI fair value bo‘yicha baholanadi: S ning bir aksiyasi uchun $#.",
+    "Guruh ichidagi qarzni # chiqarib tashlaymiz."
   ],
 };

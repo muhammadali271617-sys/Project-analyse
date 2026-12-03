@@ -38,7 +38,7 @@ G('de', '12', 'accounting equation effects', ST('Double entry'), function (r) {
     ['Оплачен долг поставщику ' + M(x), 'Активы −' + N(x) + ', обязательства −' + N(x)],
     ['Покупатель оплатил долг ' + M(x), 'Активы не изменились (+' + N(x) + ' банк, −' + N(x) + ' дебиторка)'],
     ['Владелец забрал ' + M(x) + ' для себя', 'Активы −' + N(x) + ', капитал −' + N(x)],
-    ['Оплачена аренда ' + M(x), 'Активы −' + N(x) + ', капитал −' + N(x) + ' (через убыток)'],
+    ['Оплачена аренда ' + M(x), 'Активы −' + N(x) + ', расходы +' + N(x) + ' (прибыль и капитал −' + N(x) + ')'],
   ];
   const i = r.int(0, cases.length - 1);
   const o = uniq([cases[i][1]].concat(r.shuffle(cases.filter((_, j) => j !== i).map((c) => c[1]))).slice(0, 4));
@@ -233,7 +233,7 @@ G('ratio', '1234', 'compute a ratio', ST('Interpretation of financial statements
   const [name, val, fmt, dis, how] = r.pick(set);
   if (!Number.isFinite(val)) return null;
   const q = data + 'Чему равен <b>' + name + '</b>?';
-  const ex = 'Формула: ' + how + ' → <b>' + fmt(val) + '</b>.';
+  const ex = 'Формула: ' + how + ' → <b>' + fmt(val) + '</b>' + (/\.$/.test(fmt(val)) ? '' : '.');
   if (L >= 4) return numQ(q, val, ex, { unit: fmt === pct ? '%' : fmt === days ? 'дн.' : '', dp: fmt === days ? 0 : fmt === ratio ? 2 : 1, tol: fmt === days ? 1 : fmt === ratio ? 0.015 : 0.15 });
   return mcqNum(r, q, val, dis, ex, fmt);
 }, 4);

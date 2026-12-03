@@ -49,6 +49,6 @@ export default {
   "TAX-M018": ["Rate 20%. Sales including tax $360,000; purchases excluding tax $200,000; returns from customers excluding tax $6,000. Tax payable:",["$18,800","$32,000","$20,000","$30,800"],"Output: 360,000/6 = 60,000. Less tax on returns 1,200. Less input 40,000. Total <b>18,800</b>."],
   "TAX-M019": ["How does sales tax affect the gross profit of a registered business?",["It has no effect — revenue and purchases are recorded net","It reduces gross profit by the amount payable","It increases gross profit by the input tax","It reduces it only when paid"],"The tax passes through the balance sheet; it is not in P&L."],
   "TAX-M020": ["If input tax on a car is not recoverable, that tax is depreciated together with the car.","Irrecoverable tax is part of the asset’s cost and is therefore depreciated."],
-  "TAX-M021": ["A supplier’s invoice for $1,150 (15% tax) was lost; the company recorded $1,150 in purchases. The error in profit:",["Understated by $150","Overstated by $150","Understated by $1,150","None"],"1,150 × 15/115 = 150 should be in input tax."],
+  "TAX-M021": ["A registered trader recorded a supplier’s invoice of $1,150 (including 15% tax) entirely in purchases. The error in profit:",["Understated by $150","Overstated by $150","Understated by $1,150","None"],"1,150 × 15/115 = 150 should be in input tax."],
   "TAX-M022": ["A balance of sales tax recoverable is shown in the balance sheet as a receivable (current asset).","The government owes the company."],
 };

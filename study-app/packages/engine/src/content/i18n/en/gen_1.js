@@ -175,6 +175,12 @@ export default {
     'The owner took $# out of the business',
     'The owner paid $# into the business',
     'Interest income received $#',
+    "One asset turned into another; the total does not change.",
+    "Money went to the owner or on an expense — capital decreases.",
+    "We received an asset and a debt at the same time.",
+    "Money was used to repay a debt.",
+    "The owner put resources in — capital increases.",
+    "Assets −# expenses +# (profit and capital −#)"
   ],
   bpe: [
     'In which book of prime entry will the transaction first be recorded?',

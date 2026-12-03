@@ -175,6 +175,12 @@ export default {
     'Egasi biznesdan $# oldi',
     'Egasi biznesga $# kiritdi',
     'Foiz daromadi olindi $#',
+    "Bir aktiv boshqasiga aylandi, jami o‘zgarmaydi.",
+    "Pul egasiga yoki xarajatga ketdi — kapital kamayadi.",
+    "Bir vaqtda aktiv va qarz oldik.",
+    "Pul qarzni to‘lashga ketdi.",
+    "Egasi resurs kiritdi — kapital oshadi.",
+    "Aktivlar −# xarajatlar +# (foyda va kapital −#)"
   ],
   bpe: [
     'Operatsiya birinchi bo‘lib qaysi boshlang‘ich hisob kitobida (book of prime entry) yoziladi?',

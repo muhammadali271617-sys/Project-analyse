@@ -26,7 +26,7 @@ const MON_EN=['January','February','March','April','May','June','July','August',
 function dt(d,m,y){return d+' '+MON_G[m]+(y?' '+y+' г.':'');}
 
 /* ---------- html helpers ---------- */
-function JE(rows,cap){return '<table class="je">'+(cap?'<caption>'+cap+'</caption>':'')+'<tr><th></th><th>Счёт</th><th>$</th></tr>'+rows.map(r=>'<tr class="'+(r[0]==='Dr'?'dr':'cr')+'"><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+(typeof r[2]==='number'?N(r[2]):(r[2]||''))+'</td></tr>').join('')+'</table>';}
+function JE(rows,cap){return '<table class="je">'+(cap?'<caption>'+cap+'</caption>':'')+'<tr><th></th><th>Счёт</th><th>$</th></tr>'+rows.map(r=>'<tr class="'+(r[0]==='Dr'?'dr':'cr')+'"><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+(typeof r[2]==='number'?N(r[2],DP(r[2])):(r[2]||''))+'</td></tr>').join('')+'</table>';}
 function TBL(head,rows,cls){return '<table class="tbl '+(cls||'')+'">'+(head?'<tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>':'')+rows.map(r=>'<tr'+(r._c?' class="'+r._c+'"':'')+'>'+r.map(c=>'<td>'+(typeof c==='number'?N(c):c)+'</td>').join('')+'</tr>').join('')+'</table>';}
 // calc lines: [['label',amount], ...,{t:'label',v:total}]
 function CALC(lines){return '<table class="calc">'+lines.map(l=>{if(Array.isArray(l))return '<tr><td>'+l[0]+'</td><td>'+(typeof l[1]==='number'?Mb(l[1]):(l[1]===undefined?'':l[1]))+'</td></tr>';return '<tr class="tot"><td>'+l.t+'</td><td>'+(typeof l.v==='number'?Mb(l.v):l.v)+'</td></tr>';}).join('')+'</table>';}
@@ -64,7 +64,8 @@ function bank(id,lv,items,labels,qfn,exfn,opt){opt=opt||{};
 
 /* numeric option helper: returns {o,a:0} with distinct options */
 function numOpts(r,correct,dis,fmt){fmt=fmt||M;const set=[correct];
-  for(const d of dis){if(set.length>=4)break;if(Number.isFinite(d)&&!set.some(x=>Math.abs(x-d)<0.005)&&fmt(d)!==fmt(correct))set.push(d);}
+  for(const d of dis){if(set.length>=4)break;if(fmt===M&&correct>0&&d<0)continue; // a negative amount next to a positive answer is a give-away, not a distractor
+    if(Number.isFinite(d)&&!set.some(x=>Math.abs(x-d)<0.005)&&fmt(d)!==fmt(correct))set.push(d);}
   let k=1;const base=Math.abs(correct)>=10?correct:1000;
   while(set.length<4&&k<40){const d=Math.round(correct+(k%2?1:-1)*Math.ceil(k/2)*Math.max(Math.abs(base)*0.1,10));if(!set.some(x=>Math.abs(x-d)<0.005)&&d>=0===correct>=0)set.push(d);k++;}
   return {o:set.map(x=>fmt(x)),a:0};}
