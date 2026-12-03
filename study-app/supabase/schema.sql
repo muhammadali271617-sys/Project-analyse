@@ -37,3 +37,17 @@ create policy "own attempts insert" on public.attempts for insert with check (au
 do $$ begin
   alter publication supabase_realtime add table public.progress;
 exception when duplicate_object then null; end $$;
+
+-- FR (F7) trainer: same account, separate progress row (its attempts go to public.attempts with qid prefix 'f7:').
+create table if not exists public.progress_f7 (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.progress_f7 enable row level security;
+drop policy if exists "own progress f7" on public.progress_f7;
+create policy "own progress f7" on public.progress_f7 for all
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+do $$ begin
+  alter publication supabase_realtime add table public.progress_f7;
+exception when duplicate_object then null; end $$;
