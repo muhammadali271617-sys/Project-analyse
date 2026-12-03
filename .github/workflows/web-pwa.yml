@@ -12,9 +12,10 @@ on:
 permissions:
   contents: write
 
+# Shared with the FR (F7) web workflow so the two never push to gh-pages at once.
 concurrency:
-  group: web-pwa
-  cancel-in-progress: true
+  group: gh-pages-publish
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -51,6 +52,9 @@ jobs:
       - name: Publish to gh-pages
         working-directory: study-app/app/dist
         run: |
+          # Keep other apps published in subfolders of gh-pages (the FR app lives in f7/).
+          git clone -q --depth 1 -b gh-pages "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" /tmp/old || true
+          [ -d /tmp/old/f7 ] && cp -r /tmp/old/f7 f7 || true
           git init -q -b gh-pages
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
