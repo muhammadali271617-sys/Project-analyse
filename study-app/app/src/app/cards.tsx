@@ -1,5 +1,6 @@
 // Flashcards with spaced repetition (Leitner boxes): known cards come back after 1, 3, 7, 16, 35 days.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { vkey } from '@/lib/variant';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -11,7 +12,7 @@ import { CARDS, cardFor } from '@/lib/engine';
 import { useI18n } from '@/lib/i18n';
 import { useTopics } from '@/lib/use-topics';
 
-const KEY = 'acca_fa_cards_v1';
+const KEY = vkey('acca_fa_cards_v1');
 const DAYS = [0, 1, 3, 7, 16, 35];
 const DAY = 86_400_000;
 type Box = Record<string, { box: number; due: number }>;

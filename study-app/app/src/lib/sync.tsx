@@ -10,6 +10,7 @@ import { cloudEnabled, supabase } from './cloud';
 import type { Progress } from './progress';
 import { useProgress } from './progress-store';
 import { markSynced, pendingAttempts } from './storage';
+import { APP } from './variant';
 
 type SyncState = 'off' | 'signed-out' | 'syncing' | 'synced' | 'offline';
 type Ctx = { enabled: boolean; session: Session | null; state: SyncState; lastSync: number | null; syncNow: () => Promise<void> };
@@ -41,11 +42,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     setState('syncing');
     try {
       const uid = session.user.id;
-      const { data, error } = await supabase.from('progress').select('data').eq('user_id', uid).maybeSingle();
+      const { data, error } = await supabase.from(APP.progressTable).select('data').eq('user_id', uid).maybeSingle();
       if (error) throw error;
       const merged = data?.data ? mergeIn(data.data as Progress) : current.current;
       if (sig(merged) !== pushed.current) {
-        const { error: e2 } = await supabase.from('progress').upsert({ user_id: uid, data: merged, updated_at: new Date().toISOString() });
+        const { error: e2 } = await supabase.from(APP.progressTable).upsert({ user_id: uid, data: merged, updated_at: new Date().toISOString() });
         if (e2) throw e2;
         pushed.current = sig(merged);
       }
@@ -54,7 +55,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         const batch = await pendingAttempts(500);
         if (!batch.length) break;
         const rows = batch.map((a) => ({
-          id: Crypto.randomUUID(), user_id: uid, qid: a.qid, ok: !!a.ok, sure: a.sure === null ? null : !!a.sure, at: new Date(a.at).toISOString(),
+          id: Crypto.randomUUID(), user_id: uid, qid: APP.attemptPrefix + a.qid, ok: !!a.ok, sure: a.sure === null ? null : !!a.sure, at: new Date(a.at).toISOString(),
         }));
         const { error: e3 } = await supabase.from('attempts').insert(rows);
         if (e3) throw e3;
@@ -87,7 +88,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     if (!supabase || !session) return;
     const ch = supabase
       .channel('progress-' + session.user.id)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'progress', filter: `user_id=eq.${session.user.id}` }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: APP.progressTable, filter: `user_id=eq.${session.user.id}` }, (payload) => {
         const remote = (payload.new as { data?: Progress })?.data;
         if (remote && sig(remote) !== pushed.current) {
           const merged = mergeIn(remote);

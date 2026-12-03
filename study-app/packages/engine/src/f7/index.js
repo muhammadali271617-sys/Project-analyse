@@ -1,0 +1,8 @@
+// FR (F7) engine entry: same public API as ../index.js (FA), different content. The app picks it when
+// EXPO_PUBLIC_VARIANT=f7 (see app/metro.config.js). Content files register topics on import.
+import './content/00_topics.js';
+import './content/01_framework.js';
+import './content/02_ppe_grant_invp.js';
+export { TOPICS, TMAP, LEVELS, pool, getQ, scoreQ, ansText, checkPart, parseNum, RNG, hashStr, mulberry32 } from '../core.js';
+export * from './api.js';
+export { diversity, diversityReport } from '../diversity.js';

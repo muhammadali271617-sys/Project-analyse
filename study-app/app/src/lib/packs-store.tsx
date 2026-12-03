@@ -1,10 +1,11 @@
 // Installed Content Packs, saved on the device (SQLite on the phone). Install is all-or-nothing.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { vkey } from '@/lib/variant';
 
 import { setPacks, validatePack, type Pack } from './packs';
 import { getKV, setKV } from './storage';
 
-const KEY = 'content_packs_v1';
+const KEY = vkey('content_packs_v1');
 type Ctx = { packs: Pack[]; install: (text: string) => Promise<string>; remove: (id: string) => Promise<void> };
 const PacksCtx = createContext<Ctx | null>(null);
 

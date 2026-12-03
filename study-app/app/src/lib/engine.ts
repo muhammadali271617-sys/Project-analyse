@@ -36,16 +36,7 @@ export type Topic = {
 export type Response = number | number[] | string | (number | number[] | string | undefined)[];
 
 export const TOPICS: Topic[] = E.TOPICS;
-export const AREAS: Record<string, string> = {
-  A: 'Контекст финансовой отчётности',
-  B: 'Качественные характеристики',
-  C: 'Двойная запись и документы',
-  D: 'Учёт операций',
-  E: 'Пробный баланс и сверки',
-  F: 'Подготовка отчётности',
-  G: 'Консолидация',
-  H: 'Интерпретация',
-};
+export const AREAS: Record<string, string> = E.areasFor('ru') as Record<string, string>;
 export const LEVELS: { n: number; name: string; en: string; size: number }[] = E.LEVELS;
 
 export const getQ = (tid: string, L: number, i: number): Question => E.getQ(tid, L, i);
@@ -60,7 +51,13 @@ export const GLOSSARY: [string, string, string][] = E.GLOSSARY as [string, strin
 /** [name, formula] */
 export const FORMULAS: [string, string][] = E.FORMULAS as [string, string][];
 
-export type Exam = { seed: number; sectionA: string[]; sectionB: (string | null)[]; minutes: number; passMark: number };
+/** marks.a per Section A question, marks.b per long question; info = rules shown before the start, per language. */
+export type Exam = {
+  seed: number; sectionA: string[]; sectionB: (string | null)[]; minutes: number; passMark: number;
+  marks?: { a: number; b: number };
+  info?: { ru: string[]; uz: string[]; en: string[] };
+  labels?: { a: string; b: string };
+};
 /** Mock CBE: 35 × 2 marks + consolidation 15 + single-entity accounts 15, 2 hours. */
 export const buildExam = (seed: number): Exam => E.buildExam(seed);
 

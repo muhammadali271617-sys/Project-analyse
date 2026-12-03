@@ -1,4 +1,5 @@
 import { useI18n } from '@/lib/i18n';
+import { APP } from '@/lib/variant';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -22,10 +23,12 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Label>{t('tab.topics')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="books.vertical" md="menu_book" />
       </NativeTabs.Trigger>
+      {APP.audio && (
       <NativeTabs.Trigger name="listen">
         <NativeTabs.Trigger.Label>{t('tab.listen')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="headphones" md="headphones" />
       </NativeTabs.Trigger>
+      )}
       <NativeTabs.Trigger name="profile">
         <NativeTabs.Trigger.Label>{t('tab.progress')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="chart.bar" md="bar_chart" />

@@ -1,6 +1,7 @@
 // One audio player for the whole app, so a lesson keeps playing while you switch tabs, lock the phone
 // or leave the app. Remembers where each lesson stopped and the chosen speed.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { APP } from './variant';
 import { createAudioPlayer, setAudioModeAsync, useAudioPlayerStatus, type AudioPlayer } from 'expo-audio';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -74,7 +75,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         try {
           p.setActiveForLockScreen(true, {
             title: `${topic?.name ?? t.tid} · ${MODES.find((m) => m.id === t.mode)?.name}`,
-            artist: 'FA Тренажёр',
+            artist: APP.name,
           }, { showSeekBackward: true, showSeekForward: true });
         } catch {
           // lock-screen controls are not available on web

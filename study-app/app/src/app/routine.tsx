@@ -1,5 +1,6 @@
 // Onboarding of the daily rhythm (6 questions) and reminder settings. Editable later from Progress.
 import { router } from 'expo-router';
+import { APP } from '@/lib/variant';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -47,9 +48,9 @@ export default function RoutineScreen() {
         <Q label={tx('Когда обычно начинаете смотреть YouTube или соцсети?', 'Odatda qachon YouTube yoki ijtimoiy tarmoqlarni ko‘ra boshlaysiz?', 'When do you usually start watching YouTube or social media?')}>
           <Stepper value={hh(r.screen)} onMinus={() => set('screen', Math.max(16, r.screen - 1))} onPlus={() => set('screen', Math.min(23, r.screen + 1))} />
         </Q>
-        <Q label={tx('Когда удобнее слушать аудиоуроки?', 'Audiodarslarni qachon tinglash qulay?', 'When is it convenient to listen to audio lessons?')}>
+        {APP.audio && <Q label={tx('Когда удобнее слушать аудиоуроки?', 'Audiodarslarni qachon tinglash qulay?', 'When is it convenient to listen to audio lessons?')}>
           <Chips<Routine['audio']> value={r.audio} options={[['commute', tx('В дороге', 'Yo‘lda', 'Commuting')], ['evening', tx('Вечером', 'Kechqurun', 'Evening')], ['both', tx('И там, и там', 'Ikkalasida ham', 'Both')], ['none', tx('Не слушаю', 'Tinglamayman', 'I don’t listen')]]} onPick={(v) => set('audio', v)} />
-        </Q>
+        </Q>}
       </Card>
 
       <Card>

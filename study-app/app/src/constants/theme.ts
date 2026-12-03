@@ -7,8 +7,10 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+import { IS_F7 } from '@/lib/variant';
+
 // Палитра «бухгалтерская книга»: бумага, зелёные чернила, синий дебет и ржавый кредит.
-export const Colors = {
+const FA_COLORS = {
   light: {
     text: '#14201B',
     background: '#F5F6F2',
@@ -49,7 +51,25 @@ export const Colors = {
   },
 } as const;
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+// FR (F7) trainer: same layout, indigo ink instead of green, so the two apps are easy to tell apart.
+const F7_COLORS = {
+  light: {
+    text: '#191830', background: '#F5F4FA', backgroundElement: '#FFFFFF', backgroundSelected: '#E7E5F6',
+    textSecondary: '#625F7D', line: '#DEDBEE', accent: '#4F3CC9', accentSoft: '#E6E2FA', onAccent: '#FFFFFF',
+    debit: '#2F5DA8', credit: '#B5562B', good: '#1F8A4C', goodSoft: '#DDF2E5', bad: '#C0392B', badSoft: '#F8E1DE',
+    warn: '#B7791F', warnSoft: '#FBEFD9',
+  },
+  dark: {
+    text: '#EAE8F7', background: '#100F1A', backgroundElement: '#1A1828', backgroundSelected: '#262338',
+    textSecondary: '#A19DBB', line: '#2E2B42', accent: '#A898FF', accentSoft: '#2B2550', onAccent: '#100F1A',
+    debit: '#7FA6EA', credit: '#E58E63', good: '#55C285', goodSoft: '#173A26', bad: '#EF7366', badSoft: '#3E1F1B',
+    warn: '#E6B25C', warnSoft: '#3A2D16',
+  },
+} as const;
+
+export const Colors: { light: Record<keyof typeof FA_COLORS.light, string>; dark: Record<keyof typeof FA_COLORS.dark, string> } = IS_F7 ? F7_COLORS : FA_COLORS;
+
+export type ThemeColor = keyof typeof FA_COLORS.light & keyof typeof FA_COLORS.dark;
 
 export const Fonts = Platform.select({
   ios: {

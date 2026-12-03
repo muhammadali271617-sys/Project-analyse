@@ -27,6 +27,8 @@ export default function MinisScreen() {
   const miniTitle = (m: (typeof MINI_EXAMS)[number]) => {
     if (m.tids.length === 1) return L10.topic(m.tids[0])?.name ?? m.title;
     const title = m.title.replace(/^Мини-экзамен:\s*/, '');
+    const own = (m as { t?: { uz: string; en: string } }).t;
+    if (own) return tx(title, own.uz, own.en);
     const sec = /^Раздел ([A-H]):/.exec(title);
     if (sec) return `${tx('Раздел', 'Bo‘lim', 'Section')} ${sec[1]}: ${L10.areas[sec[1]]}`;
     const tr = MIX[title];

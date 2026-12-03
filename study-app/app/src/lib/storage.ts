@@ -2,9 +2,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { Progress } from './progress';
+import { vkey } from './variant';
 
-const KEY = 'acca_fa_app_progress_v1';
-const BACKUPS = 'acca_fa_app_backups_v1';
+const KEY = vkey('acca_fa_app_progress_v1');
+const BACKUPS = vkey('acca_fa_app_backups_v1');
 const KEEP = 10;
 
 export type Backup = { id: number; at: number; reason: string; answered: number };

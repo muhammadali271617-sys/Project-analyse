@@ -1,4 +1,5 @@
 import { useI18n } from '@/lib/i18n';
+import { APP } from '@/lib/variant';
 import {
   Tabs,
   TabList,
@@ -27,9 +28,11 @@ export default function AppTabs() {
           <TabTrigger name="topics" href="/topics" asChild>
             <TabButton>{t('tab.topics')}</TabButton>
           </TabTrigger>
-          <TabTrigger name="listen" href="/listen" asChild>
-            <TabButton>{t('tab.listen')}</TabButton>
-          </TabTrigger>
+          {APP.audio && (
+            <TabTrigger name="listen" href="/listen" asChild>
+              <TabButton>{t('tab.listen')}</TabButton>
+            </TabTrigger>
+          )}
           <TabTrigger name="profile" href="/profile" asChild>
             <TabButton>{t('tab.progress')}</TabButton>
           </TabTrigger>

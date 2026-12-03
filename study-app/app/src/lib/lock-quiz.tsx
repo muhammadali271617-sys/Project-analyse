@@ -1,5 +1,6 @@
 // "Question on every screen-on" (Android): keeps the native service's question pool fresh and stores the setting.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { vkey } from '@/lib/variant';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
@@ -9,7 +10,7 @@ import { questionFromId } from './progress';
 import { useProgress } from './progress-store';
 import { lockPool, setupNotifications } from './routine';
 
-const KEY = 'acca_fa_lockquiz';
+const KEY = vkey('acca_fa_lockquiz');
 type Setting = { on: boolean; gap: number; mode: LQ.LockMode };
 type Ctx = Setting & { available: boolean; fullScreen: boolean; openFullScreenSettings: () => void; set: (s: Partial<Setting>) => Promise<boolean> };
 const C = createContext<Ctx | null>(null);

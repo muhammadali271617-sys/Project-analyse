@@ -1,6 +1,7 @@
 // Interface languages: Russian, Uzbek (Latin), English. Screens call t('key'); missing keys fall back to Russian.
 // English accounting terms (topic names, Trade receivables…) stay as they are in every language.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { APP } from './variant';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { plural } from './format';
@@ -199,7 +200,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
   }, []);
   const t = useCallback(
     (k: Key, vars?: Record<string, string | number>) =>
-      (DICT[lang][k] ?? ru[k]).replace(/\{(\w+)\}/g, (_, v) => String(vars?.[v] ?? '')),
+      (k === 'lang.note' && !APP.audio ? (DICT[lang][k] ?? ru[k]).replace(/ [^.]*(Аудио|Audio)[^.]*\./, '') : (APP.audio ? undefined : F7_TEXT[lang][k]) ?? DICT[lang][k] ?? ru[k]).replace(/\{(\w+)\}/g, (_, v) => String(vars?.[v] ?? '')),
     [lang],
   );
   const days = useCallback(
@@ -211,6 +212,13 @@ export function LangProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({ lang, setLang, t, days, tx }), [lang, setLang, t, days, tx]);
   return <I18n.Provider value={value}>{children}</I18n.Provider>;
 }
+
+// FR (F7) exam format: 30 objective questions (Sections A and B) + 2 long questions (Section C), 3 hours.
+const F7_TEXT: Record<Lang, Partial<Record<Key, string>>> = {
+  ru: { 'exam.text': '30 + 2 задания, 3 часа, как на CBE. Последний результат: {last}.', 'exam.none': '30 + 2 задания, 3 часа, как на CBE.' },
+  uz: { 'exam.text': '30 + 2 topshiriq, 3 soat, CBE kabi. Oxirgi natija: {last}.', 'exam.none': '30 + 2 topshiriq, 3 soat, CBE kabi.' },
+  en: { 'exam.text': '30 + 2 questions, 3 hours, like the CBE. Last result: {last}.', 'exam.none': '30 + 2 questions, 3 hours, like the CBE.' },
+};
 
 export function useI18n(): Ctx {
   const c = useContext(I18n);

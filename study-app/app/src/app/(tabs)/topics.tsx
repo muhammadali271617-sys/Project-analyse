@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { APP } from '@/lib/variant';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -23,7 +24,7 @@ export default function TopicsScreen() {
   return (
     <Screen>
       <H1>{tx('Темы', 'Mavzular', 'Topics')}</H1>
-      <Body muted>{tx(`${L10.topics.length} тем программы Financial Accounting, сгруппированы по разделам A–H.`, `Financial Accounting dasturining ${L10.topics.length} ta mavzusi, A–H bo‘limlari bo‘yicha.`, `${L10.topics.length} Financial Accounting topics, grouped into sections A–H.`)}</Body>
+      <Body muted>{tx(`${L10.topics.length} тем программы ${APP.course}, сгруппированы по разделам ${Object.keys(L10.areas).join('')}.`, `${APP.course} dasturining ${L10.topics.length} ta mavzusi, bo‘limlar bo‘yicha.`, `${L10.topics.length} ${APP.course} topics, grouped by syllabus section.`)}</Body>
       {areas.map((a) => (
         <View key={a} style={{ gap: 8 }}>
           <Label>
