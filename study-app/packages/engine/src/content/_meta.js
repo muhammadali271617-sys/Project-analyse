@@ -1,6 +1,7 @@
 // Shared helpers for content packs: metadata tagging and quality checks (Dr = Cr).
 'use strict';
-import { N, TMAP, bank, con, conMR, conTF, tpl } from '../core.js';
+import { N, TMAP, bank, con, conMR, conTF, tpl, extStart, extEnd } from '../core.js';
+export { extStart, extEnd };
 
 /* ---------- metadata & quality helpers ---------- */
 const META = { syllabus: 'FA (F3) Sep 2025 – Aug 2026', checked: '2026-11-29', status: 'reviewed', pack: 'p1' };
@@ -40,3 +41,37 @@ export const jeS = (rows) => rows.map((x) => x[0] + ' ' + x[1] + ' ' + amt(x[2])
 export const uniq = (a) => a.filter((v, i) => a.indexOf(v) === i);
 export const ST = (s) => 'FA Study Text: ' + s;
 
+
+/* ---------- trilingual questions (pack x2): Russian registers the question, uz/en go to XTR ---------- */
+export const XTR = { uz: {}, en: {} };
+// X(tid, subtopic, ref).mcq(lv, ru, uz, en) where each language is [question, options (correct first), explanation];
+// .mr(lv, answers, ru, uz, en) with options in the same order in every language;
+// .tf(lv, isTrue, ru, uz, en) where each language is [statement, explanation].
+export function X(tid, sub, ref) {
+  const t = TMAP[tid];
+  const reg = (uz, en) => {
+    const it = t.con[t.con.length - 1], id = it.meta.id;
+    if (uz) XTR.uz[id] = uz;
+    if (en) XTR.en[id] = en;
+    const n = (v) => (Array.isArray(v[1]) ? v[1].length : null);
+    if (it.k !== 'mcq' || !it.fixed) for (const v of [uz, en]) if (v && n(v) !== it.o.length) throw new Error(id + ': options differ between languages');
+  };
+  return {
+    mcq(lv, ru, uz, en) { con(tid, lv, ru[0], ru[1], ru[2]); tagLast(t.con, tid, 'X', sub, ref, 'MCQ'); reg(uz, en); return this; },
+    mr(lv, a, ru, uz, en) { conMR(tid, lv, ru[0], ru[1], a, ru[2]); tagLast(t.con, tid, 'X', sub, ref, 'MR'); reg(uz, en); return this; },
+    tf(lv, v, ru, uz, en) { conTF(tid, lv, ru[0], v, ru[1]); tagLast(t.con, tid, 'X', sub, ref, 'TF'); reg(uz, en); return this; },
+  };
+}
+// Classification items as separate questions (each item is its own question, so it counts as new content):
+// XB(tid, lv, sub, ref, { ru: [question, labels[]], uz: [...], en: [...] }, items) where items are [label index, ru, uz, en].
+// Options are the correct label plus up to three others, in the same order in every language.
+export function XB(tid, lv, sub, ref, head, items) {
+  const b = X(tid, sub, ref), L = head.ru[1].length;
+  items.forEach(([k, ...txt], n) => {
+    const others = [];
+    for (let j = 0; j < L; j++) { const i = (k + 1 + j + n) % L; if (i !== k && !others.includes(i)) others.push(i); }
+    const idx = [k, ...others.slice(0, 3)];
+    const make = (h, t, ans) => [h[0] + '<br><b>' + t + '</b>', idx.map((i) => h[1][i]), ans + ': ' + h[1][k] + '.'];
+    b.mcq(lv, make(head.ru, txt[0], 'Правильный ответ'), make(head.uz, txt[1], 'To‘g‘ri javob'), make(head.en, txt[2], 'Correct answer'));
+  });
+}

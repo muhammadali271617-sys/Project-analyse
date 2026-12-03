@@ -2,6 +2,7 @@
 // Missing translations fall back to Russian, so partial packs are safe to ship.
 import { TOPICS, TMAP, pool } from './core.js';
 import { GLOSSARY, FORMULAS } from './reference.js';
+import { XTR } from './content/_meta.js';
 import UZ from './content/i18n/uz/base.js';
 import EN from './content/i18n/en/base.js';
 import UZ_Q1 from './content/i18n/uz/questions_l1.js';
@@ -65,7 +66,8 @@ for (const [lang, packs] of Object.entries(GEN_PACKS)) for (const pack of packs)
 
 function localize(kind, id, lang, fallback) {
   if (lang === 'ru' || !TR[lang]) return fallback;
-  const v = TR[lang][kind] && TR[lang][kind][id];
+  let v = TR[lang][kind] && TR[lang][kind][id];
+  if (v === undefined && kind === 'questions') v = XTR[lang] && XTR[lang][id]; // trilingual packs (x2)
   return v === undefined ? fallback : v;
 }
 /** Topic with name/theory/hint in the requested language (falls back to Russian per field). */

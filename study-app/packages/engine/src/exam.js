@@ -5,7 +5,7 @@
 //    B2 — accounts preparation for a single entity (financial statements or statement of cash flows).
 // The trainer this came from picked B1/B2 the same way but with Math.random; here it is seeded, so a
 // paper can be rebuilt from its seed and checked in tests.
-import { LEVELS, TOPICS, getQ, hashStr, mulberry32 } from './core.js';
+import { LEVELS, TOPICS, getQ, hashStr, mulberry32, pool } from './core.js';
 
 export const EXAM_SECTION_B = {
   consolidation: ['cons', 'consPL'],
@@ -28,7 +28,7 @@ export function buildExam(seed = Date.now()) {
   const pick = (tid, levels, wantMulti) => {
     for (let k = 0; k < 80; k++) {
       const L = levels[int(levels.length)];
-      const q = getQ(tid, L, int(LEVELS[L - 1].size));
+      const q = getQ(tid, L, int(pool(tid, L).length));
       if (q && (q.k === 'multi') === wantMulti && !used.has(q.id)) {
         used.add(q.id);
         return q.id;

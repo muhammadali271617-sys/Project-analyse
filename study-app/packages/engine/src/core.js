@@ -40,11 +40,11 @@ function topic(id,name,en,icon,area){const t={id,name,en,icon,area,theory:'',tpl
 function theory(id,html){TMAP[id].theory=html;}
 function thint(id,h){TMAP[id].hint=h;}
 // tpl(topic, levels '1234', fn(r,L) -> question)
-function tpl(id,lv,fn,w){TMAP[id].tpl.push({lv:String(lv),fn,w:w||1});}
+function tpl(id,lv,fn,w){TMAP[id].tpl.push(Object.assign({lv:String(lv),fn,w:w||1},_ext?{x:1}:{}));}
 // concept MCQ: first option correct
-function con(id,lv,q,opts,ex,h){TMAP[id].con.push({lv:String(lv),k:'mcq',q,o:opts,a:0,ex,h});}
-function conMR(id,lv,q,opts,ans,ex,h){TMAP[id].con.push({lv:String(lv),k:'mr',q,o:opts,a:ans,ex,h});}
-function conTF(id,lv,stmt,isTrue,ex,h){TMAP[id].con.push({lv:String(lv),k:'mcq',q:'Верно ли утверждение?<br><i>«'+stmt+'»</i>',o:['Верно','Неверно'],a:isTrue?0:1,ex,h,fixed:true});}
+function con(id,lv,q,opts,ex,h){TMAP[id].con.push(Object.assign({lv:String(lv),k:'mcq',q,o:opts,a:0,ex,h},_ext?{x:1}:{}));}
+function conMR(id,lv,q,opts,ans,ex,h){TMAP[id].con.push(Object.assign({lv:String(lv),k:'mr',q,o:opts,a:ans,ex,h},_ext?{x:1}:{}));}
+function conTF(id,lv,stmt,isTrue,ex,h){TMAP[id].con.push(Object.assign({lv:String(lv),k:'mcq',q:'Верно ли утверждение?<br><i>«'+stmt+'»</i>',o:['Верно','Неверно'],a:isTrue?0:1,ex,h,fixed:true},_ext?{x:1}:{}));}
 // classification bank template: items [[text,label],..], labels list; makes mcq "which label" or mr "select all with label X"
 function bank(id,lv,items,labels,qfn,exfn,opt){opt=opt||{};
   tpl(id,lv,function(r,L){const it=r.pick(items);const correct=it[1];
@@ -76,15 +76,24 @@ function numQ(q,ans,ex,opt){opt=opt||{};return {k:'num',q,a:ans,ex,unit:opt.unit
 const LEVELS=[{n:1,name:'Лёгкие',en:'Easy',size:60},{n:2,name:'Средние',en:'Medium',size:60},{n:3,name:'Сложные',en:'Hard',size:60},{n:4,name:'Экзамен',en:'Exam',size:100}];
 const _pools={};
 function pool(tid,L){const key=tid+'|'+L;if(_pools[key])return _pools[key];const t=TMAP[tid];const size=LEVELS[L-1].size;
-  const cons=t.con.filter(c=>c.lv.includes(String(L)));
-  let tps=t.tpl.filter(x=>x.lv.includes(String(L)));
-  if(!tps.length)tps=t.tpl.filter(x=>x.lv.includes(String(L===4?3:L+1)))
+  // Base pool: the original content only (x unset), built exactly as before so saved progress keeps its meaning.
+  const cons=t.con.filter(c=>!c.x&&c.lv.includes(String(L)));
+  let tps=t.tpl.filter(x=>!x.x&&x.lv.includes(String(L)));
+  if(!tps.length)tps=t.tpl.filter(x=>!x.x&&x.lv.includes(String(L===4?3:L+1)))
   const specs=[];cons.slice(0,size).forEach((c,i)=>specs.push({c,v:0}));
   let i=0;const wl=[];tps.forEach(tp=>{for(let k=0;k<tp.w;k++)wl.push(tp);});
   const cnt={};
   while(specs.length<size){if(wl.length){const tp=wl[i%wl.length];cnt[t.tpl.indexOf(tp)]=(cnt[t.tpl.indexOf(tp)]||0)+1;specs.push({t:tp,v:cnt[t.tpl.indexOf(tp)]});}else{specs.push({c:cons[i%cons.length],v:Math.floor(i/cons.length)});}i++;}
   const r=RNG('pool|'+key);const sh=r.shuffle(specs);
-  _pools[key]=sh;return sh;}
+  // Extension (content added later, x = 1): appended after the base, so old ids keep pointing at the same questions.
+  const ext=[];t.con.filter(c=>c.x&&c.lv.includes(String(L))).forEach(c=>ext.push({c,v:0}));
+  t.tpl.filter(x=>x.x&&x.lv.includes(String(L))).forEach(tp=>{for(let k=1;k<=EXT_VARIANTS*tp.w;k++)ext.push({t:tp,v:k});});
+  _pools[key]=sh.concat(RNG('pool2|'+key).shuffle(ext));return _pools[key];}
+const EXT_VARIANTS=6;
+let _ext=false;
+/** Content registered between extStart() and extEnd() goes to the pool extension (see pool). */
+function extStart(){_ext=true;}
+function extEnd(){_ext=false;}
 function hasDupOptions(q){if(q.k==='multi')return q.parts.some(hasDupOptions);if(!Array.isArray(q.o))return false;return new Set(q.o.map(o=>String(o).trim())).size!==q.o.length;}
 const _qcache={};
 function getQ(tid,L,i){const id=tid+'|'+L+'|'+i;if(_qcache[id])return _qcache[id];const sp=pool(tid,L)[i];let q=null;
@@ -114,4 +123,4 @@ function plural(n,a,b,c){n=Math.abs(n)%100;const n1=n%10;if(n>10&&n<20)return c;
 function YRS(n){return n+' '+plural(n,'год','года','лет');}
 
 
-export { hasDupOptions, hashStr, mulberry32, RNG, N, DP, M, Mb, P, r2, r1, MONTHS, MON_G, MON_EN, dt, JE, TBL, CALC, TA, B, TOPICS, TMAP, topic, theory, thint, tpl, con, conMR, conTF, bank, numOpts, mcqNum, numQ, LEVELS, _pools, pool, _qcache, getQ, finalize, parseNum, checkPart, scoreQ, ansText, plural, YRS };
+export { extStart, extEnd, hasDupOptions, hashStr, mulberry32, RNG, N, DP, M, Mb, P, r2, r1, MONTHS, MON_G, MON_EN, dt, JE, TBL, CALC, TA, B, TOPICS, TMAP, topic, theory, thint, tpl, con, conMR, conTF, bank, numOpts, mcqNum, numQ, LEVELS, _pools, pool, _qcache, getQ, finalize, parseNum, checkPart, scoreQ, ansText, plural, YRS };
