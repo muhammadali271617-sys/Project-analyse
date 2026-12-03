@@ -23,6 +23,7 @@ import './content/27_x2_cons_ratio_rev_reval.js';
 import './content/28_x2_etb_sole_grp_gw.js';
 import './content/29_x2b_err_ias10.js';
 import './content/30_x2b_etb_ppe_cash_cons.js';
+import './content/31_x2b_bank_fs_consPL_incr_rev_tax.js';
 export * from './core.js';
 export * from './reference.js';
 export * from './diversity.js';
