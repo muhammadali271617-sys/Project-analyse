@@ -15,6 +15,7 @@ import './content/13_manual_c.js';
 import './content/20_x2_ctx_cf.js';
 import './content/21_x2_de_bpe.js';
 import './content/22_x2_sp_tax_cash.js';
+import './content/23_x2_inv_ppe_int.js';
 export * from './core.js';
 export * from './reference.js';
 export * from './diversity.js';

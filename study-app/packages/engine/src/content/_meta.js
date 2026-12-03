@@ -66,13 +66,14 @@ export function X(tid, sub, ref) {
 // XB(tid, lv, sub, ref, { ru: [question, labels[]], uz: [...], en: [...] }, items) where items are [label index, ru, uz, en].
 // Options are the correct label plus up to three others, in the same order in every language.
 export function XB(tid, lv, sub, ref, head, items) {
-  const b = X(tid, sub, ref), L = head.ru[1].length;
+  // Each item goes to one level of lv in turn (one copy per question, spread over the levels).
+  const b = X(tid, sub, ref), L = head.ru[1].length, lvl = (n) => String(lv)[n % String(lv).length];
   items.forEach(([k, ...txt], n) => {
     const others = [];
     for (let j = 0; j < L; j++) { const i = (k + 1 + j + n) % L; if (i !== k && !others.includes(i)) others.push(i); }
     const idx = [k, ...others.slice(0, 3)];
     const make = (h, t, ans) => [h[0] + '<br><b>' + t + '</b>', idx.map((i) => h[1][i]), ans + ': ' + h[1][k] + '.'];
-    b.mcq(lv, make(head.ru, txt[0], 'Правильный ответ'), make(head.uz, txt[1], 'To‘g‘ri javob'), make(head.en, txt[2], 'Correct answer'));
+    b.mcq(lvl(n), make(head.ru, txt[0], 'Правильный ответ'), make(head.uz, txt[1], 'To‘g‘ri javob'), make(head.en, txt[2], 'Correct answer'));
   });
   // Reverse questions: for a given answer, pick the matching case among cases with other answers.
   items.forEach(([k, ...txt], n) => {
@@ -81,6 +82,6 @@ export function XB(tid, lv, sub, ref, head, items) {
     const pick = [0, 1, 2].map((j) => pool[(n * 3 + j * 5) % pool.length]);
     if (new Set(pick).size < 3) { pick.length = 0; for (let j = 0; pick.length < 3; j++) { const c = pool[(n + j) % pool.length]; if (!pick.includes(c)) pick.push(c); } }
     const make = (h, li, ask) => [h[0] + '<br>' + ask.replace('%', h[1][k]), [txt[li], ...pick.map((j) => items[j][li + 1])], '«' + txt[li] + '» → ' + h[1][k] + '.'];
-    b.mcq(lv, make(head.ru, 0, 'Для какого случая правильный ответ — <b>%</b>?'), make(head.uz, 1, 'Qaysi holat uchun to‘g‘ri javob — <b>%</b>?'), make(head.en, 2, 'For which case is the correct answer <b>%</b>?'));
+    b.mcq(lvl(n + 1), make(head.ru, 0, 'Для какого случая правильный ответ — <b>%</b>?'), make(head.uz, 1, 'Qaysi holat uchun to‘g‘ri javob — <b>%</b>?'), make(head.en, 2, 'For which case is the correct answer <b>%</b>?'));
   });
 }
