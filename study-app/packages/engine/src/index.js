@@ -13,6 +13,8 @@ import './content/11_manual_a.js';
 import './content/12_manual_b.js';
 import './content/13_manual_c.js';
 import './content/20_x2_ctx_cf.js';
+import './content/21_x2_de_bpe.js';
+import './content/22_x2_sp_tax_cash.js';
 export * from './core.js';
 export * from './reference.js';
 export * from './diversity.js';
