@@ -29,6 +29,7 @@ import './content/33_x2b_reval_bpe_tb_inv_int.js';
 import './content/34_x2b_gw_scf_sp_sole_ctx_cf.js';
 import './content/35_x2c_err_ias10.js';
 import './content/36_x2c_ppe_etb_cash_cons.js';
+import './content/37_x2d_final.js';
 export * from './core.js';
 export * from './reference.js';
 export * from './diversity.js';
