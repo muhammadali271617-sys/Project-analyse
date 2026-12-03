@@ -5,6 +5,8 @@ import './content/01_framework.js';
 import './content/02_ppe_grant_invp.js';
 import './content/03_int_imp_hfs.js';
 import './content/04_inv_fi_lease.js';
+import './content/05_prov_ias10_tax_pol.js';
+import './content/06_eps_rev_fx.js';
 export { TOPICS, TMAP, LEVELS, pool, getQ, scoreQ, ansText, checkPart, parseNum, RNG, hashStr, mulberry32 } from '../core.js';
 export * from './api.js';
 export { diversity, diversityReport } from '../diversity.js';
