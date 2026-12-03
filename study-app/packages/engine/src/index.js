@@ -27,6 +27,7 @@ import './content/31_x2b_bank_fs_consPL_incr_rev_tax.js';
 import './content/32_x2b_rec_acc_cap_ratio_prov.js';
 import './content/33_x2b_reval_bpe_tb_inv_int.js';
 import './content/34_x2b_gw_scf_sp_sole_ctx_cf.js';
+import './content/35_x2c_err_ias10.js';
 export * from './core.js';
 export * from './reference.js';
 export * from './diversity.js';
