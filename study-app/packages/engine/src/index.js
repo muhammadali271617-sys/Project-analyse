@@ -17,6 +17,7 @@ import './content/21_x2_de_bpe.js';
 import './content/22_x2_sp_tax_cash.js';
 import './content/23_x2_inv_ppe_int.js';
 import './content/24_x2_acc_rec_prov_cap.js';
+import './content/25_x2_ctl_bank_err_tb.js';
 export * from './core.js';
 export * from './reference.js';
 export * from './diversity.js';
