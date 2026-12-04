@@ -52,9 +52,9 @@ jobs:
       - name: Publish to gh-pages
         working-directory: study-app/app/dist
         run: |
-          # Keep other apps published in subfolders of gh-pages (FR in f7/, NSBU in nsbu/).
+          # Keep other apps published in subfolders of gh-pages (FR in f7/, NSBU in nsbu/, SQL in sql/).
           git clone -q --depth 1 -b gh-pages "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" /tmp/old || true
-          for d in f7 nsbu; do [ -d /tmp/old/$d ] && cp -r /tmp/old/$d $d || true; done
+          for d in f7 nsbu sql; do [ -d /tmp/old/$d ] && cp -r /tmp/old/$d $d || true; done
           git init -q -b gh-pages
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
