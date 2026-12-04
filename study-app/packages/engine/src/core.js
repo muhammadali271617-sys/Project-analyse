@@ -98,7 +98,7 @@ function hasDupOptions(q){if(q.k==='multi')return q.parts.some(hasDupOptions);if
 const _qcache={};
 function getQ(tid,L,i){const id=tid+'|'+L+'|'+i;if(_qcache[id])return _qcache[id];const sp=pool(tid,L)[i];let q=null;
   for(let attempt=0;attempt<8&&!q;attempt++){const r=RNG(id+'#'+attempt+'#'+sp.v);
-    if(sp.c){const c=sp.c;q={k:c.k,q:c.q,o:c.o.slice(),a:Array.isArray(c.a)?c.a.slice():c.a,ex:c.ex,h:c.h,fixed:c.fixed};}
+    if(sp.c){const c=sp.c;q={k:c.k,q:c.q,o:c.o?c.o.slice():c.o,a:Array.isArray(c.a)?c.a.slice():c.a,ex:c.ex,h:c.h,fixed:c.fixed};if(c.k==='sql')Object.assign(q,{sol:c.sol,chk:c.chk});}
     else{try{q=sp.t.fn(r,L);}catch(e){q=null;if(typeof console!=='undefined')console.error('tpl err',id,e);}}
     if(q&&hasDupOptions(q))q=null; // e.g. change == closing balance makes two distractors identical: regenerate
     if(q)q=finalize(q,r);}
@@ -113,12 +113,13 @@ function parseNum(s){if(s===null||s===undefined)return NaN;s=String(s).trim().re
 function checkPart(q,resp){if(resp===undefined||resp===null)return false;
   if(q.k==='mcq')return resp===q.a;
   if(q.k==='mr'){if(!Array.isArray(resp))return false;const a=resp.slice().sort((x,y)=>x-y);return a.length===q.a.length&&a.every((v,i)=>v===q.a[i]);}
+  if(q.k==='sql')return !!(resp&&resp.ok); // SQL task: the app runs both queries and passes {ok}
   if(q.k==='num'){const v=parseNum(resp);if(isNaN(v))return false;const tol=q.tol!==undefined?q.tol:(q.dp?0.51*Math.pow(10,-q.dp):0.5);return Math.abs(v-q.a)<=tol+1e-9;}
   return false;}
 function scoreQ(q,resp){ // returns {ok, got, max}
   if(q.k==='multi'){let got=0;q.parts.forEach((p,i)=>{if(checkPart(p,resp&&resp[i]))got+=(p.m||2);});return {ok:got===q.marks,got,max:q.marks};}
   const ok=checkPart(q,resp);return {ok,got:ok?2:0,max:2};}
-function ansText(q){if(q.k==='mcq')return q.o[q.a];if(q.k==='mr')return q.a.map(i=>q.o[i]).join('; ');if(q.k==='num')return (q.unit==='$'?M(q.a):N(q.a,q.dp)+(q.unit?' '+q.unit:''));return '';}
+function ansText(q){if(q.k==='mcq')return q.o[q.a];if(q.k==='mr')return q.a.map(i=>q.o[i]).join('; ');if(q.k==='sql')return q.sol;if(q.k==='num')return (q.unit==='$'?M(q.a):N(q.a,q.dp)+(q.unit?' '+q.unit:''));return '';}
 function plural(n,a,b,c){n=Math.abs(n)%100;const n1=n%10;if(n>10&&n<20)return c;if(n1>1&&n1<5)return b;if(n1===1)return a;return c;}
 function YRS(n){return n+' '+plural(n,'год','года','лет');}
 
