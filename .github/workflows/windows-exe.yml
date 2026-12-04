@@ -1,0 +1,55 @@
+# Builds a portable Windows .exe of the FA (F3) study app (the web build inside an Electron window)
+# and attaches it to a GitHub release tagged win-N. Unsigned, so Windows SmartScreen warns on first run.
+name: Windows exe
+
+on:
+  push:
+    branches: [claude/project-thread-8z519l]
+    paths: ['study-app/desktop/**', 'study-app/app/**', 'study-app/packages/engine/src/**', '.github/workflows/windows-exe.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-exe
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: study-app/app/package-lock.json
+      - name: Build the web app
+        working-directory: study-app/app
+        shell: bash
+        run: |
+          npm ci
+          npx expo export -p web --output-dir dist
+        env:
+          EXPO_PUBLIC_BUILD: ${{ github.run_number }}
+      - name: Build the exe
+        working-directory: study-app/desktop
+        shell: bash
+        run: |
+          cp -r ../app/dist web
+          npm install --no-audit --no-fund
+          npm pkg set version="1.0.${{ github.run_number }}"
+          npx electron-builder --win portable --x64 --publish never
+          ls -la release
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win-${{ github.run_number }}
+          name: FA Trainer для Windows (сборка ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          body: |
+            Скачайте FA-Trainer.exe и запустите. Установка не нужна.
+            Если Windows покажет «Windows защитил ваш компьютер», нажмите «Подробнее», затем «Выполнить в любом случае».
+          files: study-app/desktop/release/FA-Trainer.exe
+          make_latest: false

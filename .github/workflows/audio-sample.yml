@@ -1,0 +1,37 @@
+# One-off voice samples (same lesson excerpt, several voices) so the owner can pick the Audio Academy voice.
+name: Audio voice samples
+
+on:
+  push:
+    branches: [claude/project-thread-8z519l]
+    paths: ['.github/workflows/audio-sample.yml', 'study-app/packages/engine/tools/tts-sample.py']
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: study-app/packages/engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install edge-tts==7.4.1
+      - run: node tools/audio-scripts.js "$RUNNER_TEMP/ru" ru && node tools/audio-scripts.js "$RUNNER_TEMP/en" en
+      - run: python tools/tts-sample.py "$RUNNER_TEMP/ru" "$RUNNER_TEMP/en" "$RUNNER_TEMP/s" de
+      - name: Publish samples
+        run: |
+          gh release view audio-samples >/dev/null 2>&1 || gh release create audio-samples --prerelease --latest=false --title "Образцы голосов" --notes "Один и тот же фрагмент урока разными голосами."
+          gh release upload audio-samples --clobber "$RUNNER_TEMP"/s/*.mp3

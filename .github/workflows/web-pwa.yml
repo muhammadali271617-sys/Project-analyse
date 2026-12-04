@@ -1,0 +1,62 @@
+# Builds the web version of the study app (installable on iPhone and laptops as a PWA) and publishes it
+# to the gh-pages branch. GitHub Pages serves it at https://<owner>.github.io/Project-analyse/ once
+# Pages is set to "Deploy from a branch: gh-pages" in the repository settings. Free.
+name: Web app (PWA)
+
+on:
+  push:
+    branches: [claude/project-thread-8z519l]
+    paths: ['study-app/app/**', 'study-app/packages/engine/src/**', '.github/workflows/web-pwa.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Shared with the FR (F7) web workflow so the two never push to gh-pages at once.
+concurrency:
+  group: gh-pages-publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: study-app/app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: study-app/app/package-lock.json
+      - run: npm ci
+      # The site lives under /Project-analyse/, not at the domain root.
+      - run: jq '.expo.experiments.baseUrl = "/${{ github.event.repository.name }}"' app.json > app.tmp && mv app.tmp app.json
+      - run: npx expo export -p web --output-dir dist
+        env:
+          EXPO_PUBLIC_BUILD: ${{ github.run_number }}
+      - name: Add install manifest, icons and offline cache
+        run: |
+          cp web-pwa/manifest.json web-pwa/sw.js web-pwa/icon-*.png dist/
+          python3 - <<'PY'
+          p = 'dist/index.html'
+          html = open(p, encoding='utf-8').read()
+          html = html.replace('</head>', open('web-pwa/inject.html', encoding='utf-8').read() + '</head>', 1)
+          open(p, 'w', encoding='utf-8').write(html)
+          PY
+          # Deep links (e.g. /Project-analyse/lesson) fall back to the app.
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+      - name: Publish to gh-pages
+        working-directory: study-app/app/dist
+        run: |
+          # Keep other apps published in subfolders of gh-pages (FR in f7/, NSBU in nsbu/, SQL in sql/).
+          git clone -q --depth 1 -b gh-pages "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" /tmp/old || true
+          for d in f7 nsbu sql; do [ -d /tmp/old/$d ] && cp -r /tmp/old/$d $d || true; done
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Web app build ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

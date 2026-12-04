@@ -1,0 +1,32 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <application>
+    <activity
+      android:name="expo.modules.lockquiz.LockQuizActivity"
+      android:exported="false"
+      android:showWhenLocked="true"
+      android:turnScreenOn="false"
+      android:excludeFromRecents="true"
+      android:taskAffinity="com.fatrainer.lockquiz"
+      android:launchMode="singleInstance"
+      android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+    <service
+      android:name="expo.modules.lockquiz.LockQuizService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Shows a study question each time the user turns on or unlocks the screen, as the user chose in settings." />
+    </service>
+    <receiver android:name="expo.modules.lockquiz.LockQuizBootReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

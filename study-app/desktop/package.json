@@ -1,0 +1,25 @@
+{
+  "name": "fa-trainer-desktop",
+  "productName": "FA Trainer",
+  "version": "1.0.0",
+  "description": "FA (F3) study trainer for Windows",
+  "main": "main.js",
+  "author": "FA Trainer",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.fatrainer.desktop",
+    "productName": "FA Trainer",
+    "files": ["main.js", "icon.png", "web/**/*"],
+    "win": { "target": [{ "target": "portable", "arch": ["x64"] }], "icon": "icon.png" },
+    "portable": { "artifactName": "FA-Trainer.exe" },
+    "directories": { "output": "release" }
+  }
+}
