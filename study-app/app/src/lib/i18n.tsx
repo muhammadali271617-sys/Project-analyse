@@ -1,7 +1,7 @@
 // Interface languages: Russian, Uzbek (Latin), English. Screens call t('key'); missing keys fall back to Russian.
 // English accounting terms (topic names, Trade receivables…) stay as they are in every language.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { APP } from './variant';
+import { APP, IS_NSBU } from './variant';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { plural } from './format';
@@ -200,7 +200,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
   }, []);
   const t = useCallback(
     (k: Key, vars?: Record<string, string | number>) =>
-      (k === 'lang.note' && !APP.audio ? (DICT[lang][k] ?? ru[k]).replace(/ [^.]*(Аудио|Audio)[^.]*\./, '') : (APP.audio ? undefined : F7_TEXT[lang][k]) ?? DICT[lang][k] ?? ru[k]).replace(/\{(\w+)\}/g, (_, v) => String(vars?.[v] ?? '')),
+      (k === 'lang.note' && !APP.audio ? (DICT[lang][k] ?? ru[k]).replace(/ [^.]*(Аудио|Audio)[^.]*\./, '') : (APP.audio ? undefined : (IS_NSBU ? NSBU_TEXT : F7_TEXT)[lang][k]) ?? DICT[lang][k] ?? ru[k]).replace(/\{(\w+)\}/g, (_, v) => String(vars?.[v] ?? '')),
     [lang],
   );
   const days = useCallback(
@@ -218,6 +218,13 @@ const F7_TEXT: Record<Lang, Partial<Record<Key, string>>> = {
   ru: { 'exam.text': '30 + 2 задания, 3 часа, как на CBE. Последний результат: {last}.', 'exam.none': '30 + 2 задания, 3 часа, как на CBE.' },
   uz: { 'exam.text': '30 + 2 topshiriq, 3 soat, CBE kabi. Oxirgi natija: {last}.', 'exam.none': '30 + 2 topshiriq, 3 soat, CBE kabi.' },
   en: { 'exam.text': '30 + 2 questions, 3 hours, like the CBE. Last result: {last}.', 'exam.none': '30 + 2 questions, 3 hours, like the CBE.' },
+};
+
+// НСБУ final test: 40 test questions + 2 practical tasks, 2 hours.
+const NSBU_TEXT: Record<Lang, Partial<Record<Key, string>>> = {
+  ru: { 'exam.text': '40 тестов + 2 задачи, 2 часа. Последний результат: {last}.', 'exam.none': '40 тестов + 2 задачи, 2 часа.' },
+  uz: { 'exam.text': '40 ta test + 2 ta masala, 2 soat. Oxirgi natija: {last}.', 'exam.none': '40 ta test + 2 ta masala, 2 soat.' },
+  en: { 'exam.text': '40 test questions + 2 tasks, 2 hours. Last result: {last}.', 'exam.none': '40 test questions + 2 tasks, 2 hours.' },
 };
 
 export function useI18n(): Ctx {

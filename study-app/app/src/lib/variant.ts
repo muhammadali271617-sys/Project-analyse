@@ -1,9 +1,12 @@
-// One codebase, two apps. EXPO_PUBLIC_VARIANT=f7 builds the ACCA Financial Reporting (F7/FR) trainer;
+// One codebase, three apps. EXPO_PUBLIC_VARIANT=f7 builds the ACCA Financial Reporting (F7/FR) trainer,
+// EXPO_PUBLIC_VARIANT=nsbu builds the Uzbekistan national accounting standards (НСБУ / BHMS) trainer;
 // anything else builds the original Financial Accounting (FA/F3) trainer. The question engine is
 // swapped in metro.config.js, the name, package and icons in app.config.js.
 
-export const VARIANT: 'fa' | 'f7' = process.env.EXPO_PUBLIC_VARIANT === 'f7' ? 'f7' : 'fa';
+const V = process.env.EXPO_PUBLIC_VARIANT;
+export const VARIANT: 'fa' | 'f7' | 'nsbu' = V === 'f7' ? 'f7' : V === 'nsbu' ? 'nsbu' : 'fa';
 export const IS_F7 = VARIANT === 'f7';
+export const IS_NSBU = VARIANT === 'nsbu';
 
 export const APP = IS_F7
   ? {
@@ -15,14 +18,24 @@ export const APP = IS_F7
       attemptPrefix: 'f7:',
       audio: false,
     }
-  : {
-      name: 'FA Тренажёр',
-      course: 'Financial Accounting',
-      tagPrefix: 'apk-',
-      progressTable: 'progress',
-      attemptPrefix: '',
-      audio: true,
-    };
+  : IS_NSBU
+    ? {
+        name: 'НСБУ Тренажёр',
+        course: 'НСБУ',
+        /** Release tags: nsbu-apk-<build>. */
+        tagPrefix: 'nsbu-apk-',
+        progressTable: 'progress_nsbu',
+        attemptPrefix: 'nsbu:',
+        audio: false,
+      }
+    : {
+        name: 'FA Тренажёр',
+        course: 'Financial Accounting',
+        tagPrefix: 'apk-',
+        progressTable: 'progress',
+        attemptPrefix: '',
+        audio: true,
+      };
 
 /** Storage key for data that belongs to one course (progress, cards, packs). Theme and language stay shared. */
-export const vkey = (k: string): string => (IS_F7 ? 'f7_' + k : k);
+export const vkey = (k: string): string => (IS_F7 ? 'f7_' + k : IS_NSBU ? 'nsbu_' + k : k);

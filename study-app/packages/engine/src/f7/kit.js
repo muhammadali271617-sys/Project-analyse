@@ -5,6 +5,9 @@
 import { TMAP, topic, con, conMR, conTF, tpl, numOpts, M, N, P } from '../core.js';
 
 export const META = { syllabus: 'FR (F7) Sep 2026 – Jun 2027', checked: '2026-12-03' };
+let PFX = 'F7-';
+/** Lets another course (НСБУ) reuse this kit with its own question id prefix and META; call before any content. */
+export function configureKit({ prefix, meta }) { if (prefix) PFX = prefix; if (meta) { for (const k of Object.keys(META)) delete META[k]; Object.assign(META, meta); } }
 export const t3 = (ru, uz, en) => ({ ru, uz, en });
 const isT3 = (v) => v && typeof v === 'object' && !Array.isArray(v) && 'ru' in v;
 /** Picks one language from a text value, recursively through arrays and plain objects. */
@@ -35,7 +38,7 @@ export function TH(id, html, hint) {
 
 /* ---------- manual questions ---------- */
 const _n = {};
-const nextId = (tid) => { _n[tid] = (_n[tid] || 0) + 1; return 'F7-' + tid.toUpperCase() + '-' + String(_n[tid]).padStart(3, '0'); };
+const nextId = (tid) => { _n[tid] = (_n[tid] || 0) + 1; return PFX + tid.toUpperCase() + '-' + String(_n[tid]).padStart(3, '0'); };
 function tag(tid, sub, type) {
   const it = TMAP[tid].con[TMAP[tid].con.length - 1];
   it.meta = Object.assign({ id: nextId(tid), topic: tid, sub, diff: Number(String(it.lv)[0]), type }, META);
@@ -83,7 +86,7 @@ export function GN(tid, lv, sub, fn, w) {
   tpl(tid, lv, (r, L) => { const x = fn(r, L); return x ? build(x) : null; }, w);
   const it = TMAP[tid].tpl[TMAP[tid].tpl.length - 1];
   _g[tid] = (_g[tid] || 0) + 1;
-  it.meta = Object.assign({ id: 'F7-' + tid.toUpperCase() + '-G' + String(_g[tid]).padStart(3, '0'), topic: tid, sub, diff: Number(String(lv)[0]), type: 'generator' }, META);
+  it.meta = Object.assign({ id: PFX + tid.toUpperCase() + '-G' + String(_g[tid]).padStart(3, '0'), topic: tid, sub, diff: Number(String(lv)[0]), type: 'generator' }, META);
 }
 /** Numeric MCQ options: correct first, distinct distractors (money by default). */
 export function opts(r, correct, dis, fmt) { return numOpts(r, correct, dis, fmt || M).o; }

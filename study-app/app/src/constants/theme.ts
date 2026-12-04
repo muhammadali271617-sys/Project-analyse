@@ -7,7 +7,7 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
-import { IS_F7 } from '@/lib/variant';
+import { IS_F7, IS_NSBU } from '@/lib/variant';
 
 // Палитра «бухгалтерская книга»: бумага, зелёные чернила, синий дебет и ржавый кредит.
 const FA_COLORS = {
@@ -67,7 +67,23 @@ const F7_COLORS = {
   },
 } as const;
 
-export const Colors: { light: Record<keyof typeof FA_COLORS.light, string>; dark: Record<keyof typeof FA_COLORS.dark, string> } = IS_F7 ? F7_COLORS : FA_COLORS;
+// НСБУ trainer: teal ink and warm sand paper, so it is easy to tell apart from FA (green) and FR (indigo).
+const NSBU_COLORS = {
+  light: {
+    text: '#13211F', background: '#F6F4EE', backgroundElement: '#FFFFFF', backgroundSelected: '#E2EFEE',
+    textSecondary: '#5A6B68', line: '#DCE3E1', accent: '#0E7C86', accentSoft: '#D9F0F1', onAccent: '#FFFFFF',
+    debit: '#2F5DA8', credit: '#B5562B', good: '#1F8A4C', goodSoft: '#DDF2E5', bad: '#C0392B', badSoft: '#F8E1DE',
+    warn: '#B7791F', warnSoft: '#FBEFD9',
+  },
+  dark: {
+    text: '#E4F1EF', background: '#0C1716', backgroundElement: '#142321', backgroundSelected: '#1D302E',
+    textSecondary: '#93AAA6', line: '#26403D', accent: '#4FC8D0', accentSoft: '#173B3E', onAccent: '#0C1716',
+    debit: '#7FA6EA', credit: '#E58E63', good: '#55C285', goodSoft: '#173A26', bad: '#EF7366', badSoft: '#3E1F1B',
+    warn: '#E6B25C', warnSoft: '#3A2D16',
+  },
+} as const;
+
+export const Colors: { light: Record<keyof typeof FA_COLORS.light, string>; dark: Record<keyof typeof FA_COLORS.dark, string> } = IS_F7 ? F7_COLORS : IS_NSBU ? NSBU_COLORS : FA_COLORS;
 
 export type ThemeColor = keyof typeof FA_COLORS.light & keyof typeof FA_COLORS.dark;
 

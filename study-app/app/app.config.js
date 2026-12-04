@@ -1,20 +1,27 @@
-// Dynamic config on top of app.json. EXPO_PUBLIC_VARIANT=f7 builds "FR Тренажёр" (ACCA F7) with its own
-// package id, so it installs next to the FA app, and its own indigo icon and splash.
+// Dynamic config on top of app.json. EXPO_PUBLIC_VARIANT=f7 builds "FR Тренажёр" (ACCA F7) and
+// EXPO_PUBLIC_VARIANT=nsbu builds "НСБУ Тренажёр" (Uzbekistan national standards). Each has its own
+// package id, so it installs next to the FA app, and its own icon colour and splash.
+const VARIANTS = {
+  f7: { name: 'FR Тренажёр', slug: 'fr-trainer', scheme: 'frtrainer', pkg: 'com.frtrainer.app', color: '#4F3CC9', img: './assets/images/f7/' },
+  nsbu: { name: 'НСБУ Тренажёр', slug: 'nsbu-trainer', scheme: 'nsbutrainer', pkg: 'com.nsbutrainer.app', color: '#0E7C86', img: './assets/images/nsbu/' },
+};
+
 module.exports = ({ config }) => {
-  if (process.env.EXPO_PUBLIC_VARIANT !== 'f7') return config;
-  const img = './assets/images/f7/';
+  const v = VARIANTS[process.env.EXPO_PUBLIC_VARIANT];
+  if (!v) return config;
+  const img = v.img;
   return {
     ...config,
-    name: 'FR Тренажёр',
-    slug: 'fr-trainer',
-    scheme: 'frtrainer',
+    name: v.name,
+    slug: v.slug,
+    scheme: v.scheme,
     icon: img + 'icon.png',
-    ios: { ...config.ios, icon: img + 'icon.png', bundleIdentifier: 'com.frtrainer.app' },
+    ios: { ...config.ios, icon: img + 'icon.png', bundleIdentifier: v.pkg },
     android: {
       ...config.android,
-      package: 'com.frtrainer.app',
+      package: v.pkg,
       adaptiveIcon: {
-        backgroundColor: '#4F3CC9',
+        backgroundColor: v.color,
         foregroundImage: img + 'android-icon-foreground.png',
         backgroundImage: img + 'android-icon-background.png',
         monochromeImage: img + 'android-icon-monochrome.png',
@@ -23,7 +30,7 @@ module.exports = ({ config }) => {
     web: { ...config.web, favicon: img + 'favicon.png' },
     plugins: config.plugins.map((p) =>
       Array.isArray(p) && p[0] === 'expo-splash-screen'
-        ? ['expo-splash-screen', { ...p[1], backgroundColor: '#4F3CC9', image: img + 'splash-icon.png' }]
+        ? ['expo-splash-screen', { ...p[1], backgroundColor: v.color, image: img + 'splash-icon.png' }]
         : p,
     ),
   };
