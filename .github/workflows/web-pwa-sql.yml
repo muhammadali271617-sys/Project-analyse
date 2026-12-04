@@ -1,0 +1,69 @@
+# SQL web version: built with EXPO_PUBLIC_VARIANT=sql and published into the sql/ folder of the
+# gh-pages branch, next to the FA and FR web apps: https://<owner>.github.io/Project-analyse/sql/
+# Only sql/ is replaced; everything else on gh-pages is kept. Free.
+name: Web app (SQL PWA)
+
+on:
+  push:
+    branches: [claude/project-thread-8pueyf]
+    paths: ['study-app/app/**', 'study-app/packages/engine/src/**', '.github/workflows/web-pwa-sql.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  # Shares the group with the FA web build so the two never push to gh-pages at the same time.
+  group: gh-pages-publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: study-app/app
+    env:
+      EXPO_PUBLIC_VARIANT: sql
+      BASE: /${{ github.event.repository.name }}/sql
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: study-app/app/package-lock.json
+      - run: npm ci
+      - run: jq --arg b "$BASE" '.expo.experiments.baseUrl = $b' app.json > app.tmp && mv app.tmp app.json
+      - run: npx expo export -p web --output-dir dist
+        env:
+          EXPO_PUBLIC_BUILD: ${{ github.run_number }}
+      - name: Add install manifest, icons and offline cache
+        run: |
+          cp web-pwa/sql/manifest.json web-pwa/sql/sw.js web-pwa/sql/icon-*.png dist/ && cp -r web-pwa/sqljs dist/sqljs
+          python3 - <<'PY'
+          import os
+          p = 'dist/index.html'
+          html = open(p, encoding='utf-8').read()
+          inj = open('web-pwa/sql/inject.html', encoding='utf-8').read().replace('__BASE__', os.environ['BASE'])
+          html = html.replace('</head>', inj + '</head>', 1)
+          open(p, 'w', encoding='utf-8').write(html)
+          PY
+      - name: Publish into gh-pages/sql (keeps the FA and FR apps)
+        run: |
+          cd "$RUNNER_TEMP"
+          url="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          for i in 1 2 3 4; do
+            rm -rf site
+            if git clone -q --depth 1 -b gh-pages "$url" site; then :; else git init -q -b gh-pages site; fi
+            cd site
+            git config user.name "github-actions[bot]"
+            git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+            rm -rf sql && cp -r "$GITHUB_WORKSPACE/study-app/app/dist" sql
+            touch .nojekyll
+            git add -A && git commit -qm "SQL web app build ${{ github.run_number }}" || exit 0
+            git push "$url" HEAD:gh-pages && exit 0
+            cd .. && sleep $((i * 10))
+          done
+          exit 1

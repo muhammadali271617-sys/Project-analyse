@@ -65,3 +65,17 @@ create policy "own progress nsbu" on public.progress_nsbu for all
 do $$ begin
   alter publication supabase_realtime add table public.progress_nsbu;
 exception when duplicate_object then null; end $$;
+
+-- SQL trainer: same account, separate progress row (its attempts go to public.attempts with qid prefix 'sql:').
+create table if not exists public.progress_sql (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.progress_sql enable row level security;
+drop policy if exists "own progress sql" on public.progress_sql;
+create policy "own progress sql" on public.progress_sql for all
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+do $$ begin
+  alter publication supabase_realtime add table public.progress_sql;
+exception when duplicate_object then null; end $$;

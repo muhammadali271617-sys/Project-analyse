@@ -10,7 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 type Node = { tag: string; cls: string; colspan: number; children: Node[] } | string;
 
 const VOID = new Set(['br']);
-const BLOCK = new Set(['p', 'div', 'h3', 'ul', 'ol', 'li', 'table', 'tr', 'caption', 'br']);
+const BLOCK = new Set(['p', 'div', 'h3', 'ul', 'ol', 'li', 'table', 'tr', 'caption', 'br', 'pre']);
 
 const decode = (s: string) =>
   s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
@@ -56,6 +56,7 @@ export function RichText({ html, size = 16 }: { html: string; size?: number }) {
       const kids = inline(n.children, k);
       if (n.tag === 'b' || n.tag === 'strong') return <Text key={k} style={styles.bold}>{kids}</Text>;
       if (n.tag === 'i' || n.tag === 'em') return <Text key={k} style={styles.italic}>{kids}</Text>;
+      if (n.tag === 'code') return <Text key={k} style={[styles.code, { backgroundColor: c.backgroundSelected, fontSize: size * 0.9 }]}>{kids}</Text>;
       if (n.tag === 'sup') return <Text key={k} style={{ fontSize: size * 0.7 }}>{kids}</Text>;
       return <Fragment key={k}>{kids}</Fragment>;
     });
@@ -96,6 +97,13 @@ export function RichText({ html, size = 16 }: { html: string; size?: number }) {
               </View>
             ))}
           </View>
+        );
+      case 'pre':
+        // SQL and other code: monospace, kept on its lines, scrolls sideways instead of wrapping.
+        return (
+          <ScrollView key={key} horizontal style={[styles.pre, { backgroundColor: c.backgroundSelected, borderColor: c.line }]} contentContainerStyle={{ padding: 10 }}>
+            <Text selectable style={[styles.code, { color: c.text, fontSize: size * 0.85, lineHeight: Math.round(size * 1.3) }]}>{textOf(n).replace(/^\n+|\n+$/g, '')}</Text>
+          </ScrollView>
         );
       case 'table':
         return <Fragment key={key}>{table(n, size)}</Fragment>;
@@ -178,6 +186,8 @@ const styles = StyleSheet.create({
   stack: { gap: 8 },
   bold: { fontWeight: '700' },
   italic: { fontStyle: 'italic' },
+  code: { fontFamily: Fonts?.mono ?? 'monospace' },
+  pre: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, maxHeight: 360 },
   h3: { fontWeight: '700', marginTop: 6 },
   list: { gap: 4 },
   li: { flexDirection: 'row', gap: 8 },

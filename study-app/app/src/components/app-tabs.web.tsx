@@ -1,5 +1,5 @@
 import { useI18n } from '@/lib/i18n';
-import { APP } from '@/lib/variant';
+import { APP, IS_SQL } from '@/lib/variant';
 import {
   Tabs,
   TabList,
@@ -28,6 +28,11 @@ export default function AppTabs() {
           <TabTrigger name="topics" href="/topics" asChild>
             <TabButton>{t('tab.topics')}</TabButton>
           </TabTrigger>
+          {IS_SQL && (
+            <TabTrigger name="sql" href="/sql" asChild>
+              <TabButton>{t('tab.sql')}</TabButton>
+            </TabTrigger>
+          )}
           {APP.audio && (
             <TabTrigger name="listen" href="/listen" asChild>
               <TabButton>{t('tab.listen')}</TabButton>

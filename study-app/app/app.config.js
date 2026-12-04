@@ -4,6 +4,7 @@
 const VARIANTS = {
   f7: { name: 'FR Тренажёр', slug: 'fr-trainer', scheme: 'frtrainer', pkg: 'com.frtrainer.app', color: '#4F3CC9', img: './assets/images/f7/' },
   nsbu: { name: 'НСБУ Тренажёр', slug: 'nsbu-trainer', scheme: 'nsbutrainer', pkg: 'com.nsbutrainer.app', color: '#0E7C86', img: './assets/images/nsbu/' },
+  sql: { name: 'SQL Тренажёр', slug: 'sql-trainer', scheme: 'sqltrainer', pkg: 'com.sqltrainer.app', color: '#B4530F', img: './assets/images/sql/' },
 };
 
 module.exports = ({ config }) => {

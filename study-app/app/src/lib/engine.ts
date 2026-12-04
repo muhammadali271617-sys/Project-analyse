@@ -3,7 +3,7 @@
 // @ts-ignore -- untyped JS package
 import * as E from '@acca-fa/engine';
 
-export type QKind = 'mcq' | 'mr' | 'num' | 'multi';
+export type QKind = 'mcq' | 'mr' | 'num' | 'multi' | 'sql';
 
 export type Question = {
   id: string; // "<topic>|<level>|<index>"
@@ -21,6 +21,11 @@ export type Question = {
   parts?: Question[];
   m?: number;
   marks?: number;
+  /** SQL tasks: the reference query and, for tasks that change data, the check query run afterwards. */
+  sol?: string;
+  chk?: string;
+  /** A regex the learner's SQL must match (tasks where doing nothing leaves the same data). */
+  must?: string;
 };
 
 export type Topic = {
@@ -33,7 +38,7 @@ export type Topic = {
   hint: string;
 };
 
-export type Response = number | number[] | string | (number | number[] | string | undefined)[];
+export type Response = number | number[] | string | { ok: boolean } | (number | number[] | string | undefined)[];
 
 export const TOPICS: Topic[] = E.TOPICS;
 export const AREAS: Record<string, string> = E.areasFor('ru') as Record<string, string>;
@@ -105,3 +110,10 @@ export type LessonCheck = { q: string; o: string[]; a: number; ex?: string };
 export type Lesson = { blocks: LessonBlock[]; check: LessonCheck[] };
 const LF = (E as Record<string, unknown>).lessonFor as ((tid: string, lang: string) => Lesson | undefined) | undefined;
 export const lessonFor = (tid: string, lang: string): Lesson | undefined => (LF ? LF(tid, lang) : undefined);
+
+/** SQL trainer only: the training database script and its table descriptions (empty in other variants). */
+type T3 = { ru: string; uz: string; en: string };
+export type DbTable = { name: string; rows: number; about: T3; cols: [string, string, T3][] };
+export const DB_SCRIPT: string = ((E as Record<string, unknown>).DB_SCRIPT as string | undefined) ?? '';
+export const DB_TABLES: DbTable[] = ((E as Record<string, unknown>).DB_TABLES as DbTable[] | undefined) ?? [];
+export const DB_NOTE: T3 | undefined = (E as Record<string, unknown>).DB_NOTE as T3 | undefined;

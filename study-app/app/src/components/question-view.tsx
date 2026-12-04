@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { RichText } from '@/components/rich-text';
+import { SqlQuestion } from '@/components/sql-question';
 import { Body, Button, Card, Label } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { ansText, localizeQ, scoreQ, type Question } from '@/lib/engine';
@@ -14,7 +15,12 @@ import { useTopics } from '@/lib/use-topics';
 
 type PartResp = number | number[] | string | undefined;
 
-export function QuestionView({
+/** SQL tasks get their own editor screen; every other kind is answered here. */
+export function QuestionView(props: Parameters<typeof OptionQuestion>[0]) {
+  return props.q.k === 'sql' ? <SqlQuestion {...props} /> : <OptionQuestion {...props} />;
+}
+
+function OptionQuestion({
   q: q0,
   onAnswered,
   onNext,

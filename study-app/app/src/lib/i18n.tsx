@@ -1,7 +1,7 @@
 // Interface languages: Russian, Uzbek (Latin), English. Screens call t('key'); missing keys fall back to Russian.
 // English accounting terms (topic names, Trade receivables…) stay as they are in every language.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { APP, IS_NSBU } from './variant';
+import { APP, IS_NSBU, IS_SQL } from './variant';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { plural } from './format';
@@ -17,6 +17,7 @@ const ru = {
   'tab.today': 'Сегодня',
   'tab.topics': 'Темы',
   'tab.listen': 'Слушать',
+  'tab.sql': 'SQL',
   'tab.progress': 'Прогресс',
   'greet.morning': 'Доброе утро',
   'greet.day': 'Добрый день',
@@ -200,7 +201,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
   }, []);
   const t = useCallback(
     (k: Key, vars?: Record<string, string | number>) =>
-      (k === 'lang.note' && !APP.audio ? (DICT[lang][k] ?? ru[k]).replace(/ [^.]*(Аудио|Audio)[^.]*\./, '') : (APP.audio ? undefined : (IS_NSBU ? NSBU_TEXT : F7_TEXT)[lang][k]) ?? DICT[lang][k] ?? ru[k]).replace(/\{(\w+)\}/g, (_, v) => String(vars?.[v] ?? '')),
+      (k === 'lang.note' && !APP.audio ? (DICT[lang][k] ?? ru[k]).replace(/ [^.]*(Аудио|Audio)[^.]*\./, '') : (APP.audio ? undefined : (IS_SQL ? SQL_TEXT : IS_NSBU ? NSBU_TEXT : F7_TEXT)[lang][k]) ?? DICT[lang][k] ?? ru[k]).replace(/\{(\w+)\}/g, (_, v) => String(vars?.[v] ?? '')),
     [lang],
   );
   const days = useCallback(
@@ -232,3 +233,8 @@ export function useI18n(): Ctx {
   if (!c) throw new Error('useI18n must be used inside LangProvider');
   return c;
 }
+const SQL_TEXT: Record<Lang, Partial<Record<Key, string>>> = {
+  ru: { 'exam.text': '30 тестов + 5 запросов, 90 минут. Последний результат: {last}.', 'exam.none': '30 тестов + 5 запросов, 90 минут.' },
+  uz: { 'exam.text': '30 ta test + 5 ta so‘rov, 90 daqiqa. Oxirgi natija: {last}.', 'exam.none': '30 ta test + 5 ta so‘rov, 90 daqiqa.' },
+  en: { 'exam.text': '30 test questions + 5 queries, 90 minutes. Last result: {last}.', 'exam.none': '30 test questions + 5 queries, 90 minutes.' },
+};

@@ -7,7 +7,7 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
-import { IS_F7, IS_NSBU } from '@/lib/variant';
+import { IS_F7, IS_NSBU, IS_SQL } from '@/lib/variant';
 
 // Палитра «бухгалтерская книга»: бумага, зелёные чернила, синий дебет и ржавый кредит.
 const FA_COLORS = {
@@ -83,7 +83,23 @@ const NSBU_COLORS = {
   },
 } as const;
 
-export const Colors: { light: Record<keyof typeof FA_COLORS.light, string>; dark: Record<keyof typeof FA_COLORS.dark, string> } = IS_F7 ? F7_COLORS : IS_NSBU ? NSBU_COLORS : FA_COLORS;
+// SQL trainer: burnt-orange ink on cool grey paper (a "terminal amber" accent), unlike FA, FR and НСБУ.
+const SQL_COLORS = {
+  light: {
+    text: '#1C1A17', background: '#F4F4F2', backgroundElement: '#FFFFFF', backgroundSelected: '#F1E7DD',
+    textSecondary: '#66605A', line: '#E1DCD6', accent: '#B4530F', accentSoft: '#F8E6D6', onAccent: '#FFFFFF',
+    debit: '#2F5DA8', credit: '#B5562B', good: '#1F8A4C', goodSoft: '#DDF2E5', bad: '#C0392B', badSoft: '#F8E1DE',
+    warn: '#B7791F', warnSoft: '#FBEFD9',
+  },
+  dark: {
+    text: '#EEEAE5', background: '#121110', backgroundElement: '#1C1A18', backgroundSelected: '#2A2521',
+    textSecondary: '#A9A097', line: '#35302B', accent: '#F59E4C', accentSoft: '#3D2A1A', onAccent: '#121110',
+    debit: '#7FA6EA', credit: '#E58E63', good: '#55C285', goodSoft: '#173A26', bad: '#EF7366', badSoft: '#3E1F1B',
+    warn: '#E6B25C', warnSoft: '#3A2D16',
+  },
+} as const;
+
+export const Colors: { light: Record<keyof typeof FA_COLORS.light, string>; dark: Record<keyof typeof FA_COLORS.dark, string> } = IS_F7 ? F7_COLORS : IS_NSBU ? NSBU_COLORS : IS_SQL ? SQL_COLORS : FA_COLORS;
 
 export type ThemeColor = keyof typeof FA_COLORS.light & keyof typeof FA_COLORS.dark;
 

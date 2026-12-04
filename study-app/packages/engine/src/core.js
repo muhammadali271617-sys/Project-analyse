@@ -98,7 +98,7 @@ function hasDupOptions(q){if(q.k==='multi')return q.parts.some(hasDupOptions);if
 const _qcache={};
 function getQ(tid,L,i){const id=tid+'|'+L+'|'+i;if(_qcache[id])return _qcache[id];const sp=pool(tid,L)[i];let q=null;
   for(let attempt=0;attempt<8&&!q;attempt++){const r=RNG(id+'#'+attempt+'#'+sp.v);
-    if(sp.c){const c=sp.c;q={k:c.k,q:c.q,o:c.o?c.o.slice():c.o,a:Array.isArray(c.a)?c.a.slice():c.a,ex:c.ex,h:c.h,fixed:c.fixed};if(c.k==='sql')Object.assign(q,{sol:c.sol,chk:c.chk});}
+    if(sp.c){const c=sp.c;q={k:c.k,q:c.q,o:c.o?c.o.slice():c.o,a:Array.isArray(c.a)?c.a.slice():c.a,ex:c.ex,h:c.h,fixed:c.fixed};if(c.k==='sql')Object.assign(q,{sol:c.sol,chk:c.chk,must:c.must});}
     else{try{q=sp.t.fn(r,L);}catch(e){q=null;if(typeof console!=='undefined')console.error('tpl err',id,e);}}
     if(q&&hasDupOptions(q))q=null; // e.g. change == closing balance makes two distractors identical: regenerate
     if(q)q=finalize(q,r);}
